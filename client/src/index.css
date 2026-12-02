@@ -17,13 +17,26 @@ body {
 /* ───────────── Avatar ───────────── */
 
 .avatar {
-  --glow: #93c5fd;
+  --ring: #cbd5e1;
   overflow: visible;
 }
-.avatar.state-listening { --glow: #86efac; }
-.avatar.state-thinking { --glow: #fcd34d; }
-.avatar.state-talking { --glow: #c4b5fd; }
-.avatar .glow { transition: opacity 0.6s; }
+.avatar.state-listening { --ring: #22c55e; }
+.avatar.state-thinking { --ring: #f59e0b; }
+.avatar.state-talking { --ring: #d52b1e; }
+
+.avatar .disc { fill: #e8edf3; }
+.avatar .ring { fill: none; stroke: var(--ring); stroke-width: 2; transition: stroke 0.5s ease; }
+.avatar .ring-pulse { fill: var(--ring); opacity: 0; transform-origin: 120px 150px; transition: fill 0.5s ease; }
+.avatar.state-listening .ring-pulse { animation: ring-pulse 1.8s ease-out infinite; }
+.avatar.state-talking .ring-pulse { animation: ring-pulse 1.1s ease-out infinite; }
+@keyframes ring-pulse {
+  0% { opacity: 0.35; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.16); }
+}
+@media (prefers-color-scheme: dark) {
+  .avatar .disc { fill: #1e293b; }
+  .avatar { --ring: #475569; }
+}
 
 .avatar .lean,
 .avatar .figure,
@@ -32,15 +45,14 @@ body {
 .avatar .pupils,
 .avatar .brow,
 .avatar .hand,
-.avatar .thought,
-.avatar .listen-waves {
+.avatar .thought {
   transition: transform 0.6s cubic-bezier(0.34, 1.3, 0.64, 1), opacity 0.4s ease;
 }
 
-.avatar .lean { transform-origin: 120px 280px; }
-.avatar .figure { transform-origin: 120px 280px; }
+.avatar .lean,
+.avatar .figure { transform-origin: 120px 258px; }
 .avatar .head-group,
-.avatar .expr-wrap { transform-origin: 120px 172px; }
+.avatar .expr-wrap { transform-origin: 120px 164px; }
 
 /* idle: Atmen + gelegentliches Umherschauen */
 .avatar .figure { animation: breathe 4.6s ease-in-out infinite; }
@@ -58,7 +70,7 @@ body {
 }
 
 /* listening: nach vorne lehnen, aufmerksame Brauen, langsames Nicken */
-.avatar.state-listening .lean { transform: translateY(5px) scale(1.045); }
+.avatar.state-listening .lean { transform: translateY(4px) scale(1.04); }
 .avatar.state-listening .head-group { animation: slow-nod 3.6s ease-in-out infinite; }
 .avatar.state-listening .brow { transform: translateY(-2.5px); }
 .avatar.state-listening .pupils { transform: translate(0, 1px); }
@@ -69,24 +81,25 @@ body {
   80% { transform: translateY(0.5px) rotate(0); }
 }
 
-/* thinking: Blick nach oben, Hand am Kinn, pulsierende Gedankenblase */
+/* thinking: Blick nach oben, Hand am Kinn, Gedanken-Chip */
 .avatar.state-thinking .head-group { transform: rotate(-5deg) translateY(-1px); }
-.avatar.state-thinking .pupils { transform: translate(3.5px, -3.5px); }
+.avatar.state-thinking .pupils { transform: translate(3px, -3px); }
 .avatar.state-thinking .brow-right { transform: translateY(-3px); }
 .avatar .hand { opacity: 0; transform: translate(26px, 60px); }
 .avatar.state-thinking .hand { opacity: 1; transform: translate(0, 0); }
 .avatar .thought { opacity: 0; transform: translate(-6px, 8px) scale(0.85); transform-origin: 180px 60px; }
 .avatar.state-thinking .thought { opacity: 1; transform: none; }
 .avatar .thought circle,
-.avatar .thought ellipse { fill: #fff; stroke: #cbd5e1; stroke-width: 1.5; }
+.avatar .thought rect { fill: #fff; }
+.avatar .thought { filter: drop-shadow(0 2px 4px rgb(15 23 42 / 0.15)); }
 .avatar.state-thinking .thought circle:nth-of-type(1) { animation: pulse 1.4s ease-in-out infinite; }
 .avatar.state-thinking .thought circle:nth-of-type(2) { animation: pulse 1.4s ease-in-out 0.2s infinite; }
-.avatar.state-thinking .thought-cloud { animation: pulse 1.4s ease-in-out 0.4s infinite; transform-origin: 208px 22px; }
-.avatar .thought-sign { font: 700 18px Georgia, serif; fill: #b91c1c; stroke: none; }
+.avatar.state-thinking .thought-cloud { animation: pulse 1.4s ease-in-out 0.4s infinite; transform-origin: 208px 27px; }
+.avatar .thought-sign { font: 700 16px Inter, ui-sans-serif, system-ui, sans-serif; fill: #d52b1e; }
 
 @keyframes pulse {
-  0%, 100% { opacity: 0.55; transform: scale(0.92); transform-box: fill-box; transform-origin: center; }
-  50% { opacity: 1; transform: scale(1.06); transform-box: fill-box; transform-origin: center; }
+  0%, 100% { opacity: 0.6; transform: scale(0.94); transform-box: fill-box; transform-origin: center; }
+  50% { opacity: 1; transform: scale(1.04); transform-box: fill-box; transform-origin: center; }
 }
 
 /* talking: leichtes Kopfwippen */
@@ -97,14 +110,8 @@ body {
   60% { transform: rotate(-1deg) translateY(0.4px); }
 }
 
-/* Zuhör-Wellen */
-.avatar .listen-waves { opacity: 0; stroke: #22c55e; stroke-width: 2.4; }
-.avatar.state-listening .listen-waves { opacity: 1; }
-.avatar.state-listening .listen-waves path { animation: wave 1.6s ease-in-out infinite; }
-.avatar.state-listening .listen-waves path:nth-child(2) { animation-delay: 0.2s; }
-.avatar.state-listening .listen-waves path:nth-child(3) { animation-delay: 0.4s; }
 @keyframes wave {
-  0%, 100% { opacity: 0.2; }
+  0%, 100% { opacity: 0.3; }
   50% { opacity: 1; }
 }
 
@@ -113,11 +120,11 @@ body {
 .avatar.blink .lids ellipse { transform: scaleY(1); }
 
 /* Brauen */
-.avatar .brow { fill: none; stroke: #6b7280; stroke-width: 4; stroke-linecap: round; transform-box: fill-box; transform-origin: center; }
+.avatar .brow { fill: none; stroke: #26262b; stroke-width: 3.4; stroke-linecap: round; transform-box: fill-box; transform-origin: center; }
 
 /* Ausdruck: ermutigend → Nicken, Lächeln, Wangen */
-.avatar .cheek { fill: #f59e8b; opacity: 0; transition: opacity 0.6s; }
-.avatar.expr-encouraging .cheek { opacity: 0.45; }
+.avatar .cheek { fill: #f0907a; opacity: 0; transition: opacity 0.6s; }
+.avatar.expr-encouraging .cheek { opacity: 0.4; }
 .avatar.expr-encouraging .expr-wrap { animation: nod 0.75s ease-in-out 2; }
 .avatar.expr-encouraging .brow { transform: translateY(-2px); }
 @keyframes nod {
@@ -126,15 +133,15 @@ body {
 }
 
 /* Ausdruck: nachhakend → hochgezogene Augenbraue, leichte Kopfneigung */
-.avatar.expr-probing .brow-left { transform: translateY(-6px) rotate(-9deg); }
+.avatar.expr-probing .brow-left { transform: translateY(-5px) rotate(-9deg); }
 .avatar.expr-probing .brow-right { transform: translateY(1px) rotate(4deg); }
 .avatar.expr-probing .expr-wrap { transform: rotate(3.5deg); }
 
 /* Status-Punkt */
-.status-dot { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 9999px; background: #94a3b8; }
+.status-dot { display: inline-block; width: 0.55rem; height: 0.55rem; border-radius: 9999px; background: #94a3b8; }
 .status-listening { background: #22c55e; animation: wave 1.2s infinite; }
 .status-thinking { background: #f59e0b; animation: wave 0.9s infinite; }
-.status-talking { background: #8b5cf6; animation: wave 0.7s infinite; }
+.status-talking { background: #d52b1e; animation: wave 0.7s infinite; }
 
 @media (prefers-reduced-motion: reduce) {
   .avatar *, .avatar { animation: none !important; transition: none !important; }

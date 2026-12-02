@@ -9,19 +9,27 @@ const STATUS = {
 };
 
 const MOUTH_X = 120;
-const MOUTH_Y = 151;
+const MOUTH_Y = 141;
+
+// Flache, reduzierte Farbpalette
+const SKIN = '#f1c6a5';
+const SKIN_SHADE = '#e2ad8a';
+const HAIR = '#26262b';
+const INK = '#18181b';
+const COAT = '#b98a5e';
+const COAT_SHADE = '#a6784f';
 
 /** Mundform aus Öffnung (0..1) und Lächeln (0..1). */
 function mouthPath(open, smile) {
-  const w = 15 - open * 3 + smile * 2;
-  const corner = MOUTH_Y - smile * 3.5;
-  const upper = MOUTH_Y - 0.5 - open * 2.5 + smile * 0.8;
-  const lower = MOUTH_Y + 1.5 + smile * 5 + open * 15;
+  const w = 11 - open * 2.2 + smile * 2;
+  const corner = MOUTH_Y - smile * 2.8;
+  const upper = MOUTH_Y - 0.4 - open * 2 + smile * 0.6;
+  const lower = MOUTH_Y + 1.2 + smile * 4.2 + open * 12;
   return `M${MOUTH_X - w} ${corner} Q${MOUTH_X} ${upper} ${MOUTH_X + w} ${corner} Q${MOUTH_X} ${lower} ${MOUTH_X - w} ${corner} Z`;
 }
 
 /**
- * Animierter Prüfungsexperte.
+ * Animierter Prüfungsexperte im flachen, minimalistischen Stil.
  * state: idle | listening | thinking | talking
  * expression: neutral | encouraging | probing
  */
@@ -78,132 +86,120 @@ export default function Avatar({ state = 'idle', expression = 'neutral' }) {
     <div className="flex flex-col items-center select-none">
       <svg
         viewBox="0 0 240 280"
-        className={`avatar state-${state} expr-${expression} ${blink ? 'blink' : ''} w-full max-w-[340px] drop-shadow-xl`}
+        className={`avatar state-${state} expr-${expression} ${blink ? 'blink' : ''} w-full max-w-[340px]`}
         role="img"
         aria-label={`Prüfungsexperte – ${STATUS[state]}`}
       >
         <defs>
-          <radialGradient id="bg-glow" cx="50%" cy="45%" r="55%">
-            <stop offset="0%" stopColor="var(--glow)" stopOpacity="0.55" />
-            <stop offset="100%" stopColor="var(--glow)" stopOpacity="0" />
-          </radialGradient>
-          <linearGradient id="skin" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#f6d2b3" />
-            <stop offset="100%" stopColor="#eab894" />
-          </linearGradient>
-          <linearGradient id="blazer" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#24324a" />
-            <stop offset="100%" stopColor="#172033" />
-          </linearGradient>
+          <clipPath id="disc-clip">
+            <circle cx="120" cy="150" r="108" />
+          </clipPath>
           <clipPath id="mouth-clip">
             <path ref={clipRef} d={mouthPath(0, 0.3)} />
           </clipPath>
         </defs>
 
-        <circle cx="120" cy="125" r="118" fill="url(#bg-glow)" className="glow" />
+        {/* Status-Ring: pulsiert beim Zuhören und Sprechen */}
+        <circle className="ring-pulse" cx="120" cy="150" r="108" />
+        <circle className="disc" cx="120" cy="150" r="108" />
+        <circle className="ring" cx="120" cy="150" r="114" />
 
-        {/* Gedankenblase */}
-        <g className="thought">
-          <circle cx="178" cy="62" r="4" />
-          <circle cx="190" cy="46" r="6" />
-          <g className="thought-cloud">
-            <ellipse cx="208" cy="22" rx="24" ry="16" />
-            <text x="208" y="28" textAnchor="middle" className="thought-sign">§</text>
+        <g clipPath="url(#disc-clip)">
+          <g className="lean">
+            <g className="figure">
+              {/* Oberkörper: Rollkragen + Blazer */}
+              <g className="body">
+                <path d="M14 300 Q18 212 72 196 L168 196 Q222 212 226 300 Z" fill={INK} />
+                <path d="M14 300 Q18 212 72 196 L104 190 L118 262 L98 300 Z" fill={COAT} />
+                <path d="M226 300 Q222 212 168 196 L136 190 L122 262 L142 300 Z" fill={COAT} />
+                <path d="M104 190 L84 198 L100 220 L94 230 L118 262 Z" fill={COAT_SHADE} />
+                <path d="M136 190 L156 198 L140 220 L146 230 L122 262 Z" fill={COAT_SHADE} />
+                <rect x="100" y="164" width="40" height="34" rx="12" fill={INK} />
+                {/* Schweizerkreuz-Pin */}
+                <g transform="translate(160 232)">
+                  <circle r="5.5" fill="#d52b1e" />
+                  <path d="M-1 -3.2 h2 v2.2 h2.2 v2 h-2.2 v2.2 h-2 v-2.2 h-2.2 v-2 h2.2z" fill="#fff" />
+                </g>
+              </g>
+
+              {/* Kopf */}
+              <g className="expr-wrap">
+                <g className="head-group">
+                  <rect x="107" y="146" width="26" height="36" rx="9" fill={SKIN_SHADE} />
+                  <ellipse cx="77" cy="116" rx="6" ry="9" fill={SKIN_SHADE} />
+                  <ellipse cx="163" cy="116" rx="6" ry="9" fill={SKIN_SHADE} />
+                  <path d="M78 104 Q78 62 120 60 Q162 62 162 104 L162 122 Q160 160 120 164 Q80 160 78 122 Z" fill={SKIN} />
+
+                  {/* Haare: kurzer, moderner Schnitt mit Seitenscheitel */}
+                  <path
+                    d="M77 108 Q70 64 110 52 Q150 42 165 74 Q170 90 163 108 Q162 92 154 84 Q148 78 140 78 Q128 70 110 74 Q90 76 84 90 Q79 98 77 108 Z"
+                    fill={HAIR}
+                  />
+                  <path d="M92 70 Q114 50 150 60 Q128 60 112 70 Z" fill="#3d3d45" />
+                  {/* graue Schläfen */}
+                  <path d="M77 108 Q76 96 82 88 Q83 98 86 106 Z" fill="#9ca3af" />
+                  <path d="M163 108 Q164 96 158 88 Q157 98 154 106 Z" fill="#9ca3af" />
+
+                  {/* Wangen */}
+                  <circle className="cheek" cx="94" cy="132" r="7" />
+                  <circle className="cheek" cx="146" cy="132" r="7" />
+
+                  {/* Augen (Punkte) */}
+                  <g className="pupils">
+                    <ellipse cx="102" cy="113" rx="3.6" ry="4.3" fill={INK} />
+                    <ellipse cx="138" cy="113" rx="3.6" ry="4.3" fill={INK} />
+                    <circle cx="103.3" cy="111.4" r="1.1" fill="#fff" />
+                    <circle cx="139.3" cy="111.4" r="1.1" fill="#fff" />
+                  </g>
+                  <g className="lids" fill={SKIN}>
+                    <ellipse cx="102" cy="113" rx="6.5" ry="6" />
+                    <ellipse cx="138" cy="113" rx="6.5" ry="6" />
+                  </g>
+
+                  {/* Brille: dünne, runde Fassung */}
+                  <g fill="none" stroke={INK} strokeWidth="2">
+                    <circle cx="102" cy="113" r="13" fill="#ffffff" fillOpacity="0.12" />
+                    <circle cx="138" cy="113" r="13" fill="#ffffff" fillOpacity="0.12" />
+                    <path d="M115 112 Q120 108.5 125 112" />
+                    <path d="M89 110 L79 108" />
+                    <path d="M151 110 L161 108" />
+                  </g>
+
+                  {/* Augenbrauen */}
+                  <path className="brow brow-left" d="M92 94 Q102 89 112 93" />
+                  <path className="brow brow-right" d="M128 93 Q138 89 148 94" />
+
+                  {/* Nase */}
+                  <path d="M121 116 Q117 126 122 127.5" fill="none" stroke={SKIN_SHADE} strokeWidth="2.2" strokeLinecap="round" />
+
+                  {/* Mund */}
+                  <path ref={mouthRef} d={mouthPath(0, 0.3)} fill="#5b1f1f" stroke="#5b1f1f" strokeWidth="1.8" strokeLinejoin="round" />
+                  <rect ref={teethRef} x="111" y="138.5" width="18" height="3.6" rx="1.4" fill="#fff" opacity="0" clipPath="url(#mouth-clip)" />
+                </g>
+              </g>
+
+              {/* Hand am Kinn (Nachdenken) */}
+              <g className="hand">
+                <path d="M196 300 Q192 222 156 182" fill="none" stroke={COAT} strokeWidth="22" strokeLinecap="round" />
+                <ellipse cx="146" cy="168" rx="13" ry="10.5" fill={SKIN} />
+                <path d="M137 161 Q143 156 150 159" fill="none" stroke={SKIN_SHADE} strokeWidth="1.8" strokeLinecap="round" />
+              </g>
+            </g>
           </g>
         </g>
 
-        {/* Zuhör-Wellen */}
-        <g className="listen-waves" fill="none" strokeLinecap="round">
-          <path d="M52 104 Q44 116 52 128" />
-          <path d="M44 98 Q32 116 44 134" />
-          <path d="M36 92 Q20 116 36 140" />
-        </g>
-
-        <g className="lean">
-          <g className="figure">
-            {/* Oberkörper */}
-            <g className="body">
-              <path d="M30 280 Q32 214 76 198 L120 192 L164 198 Q208 214 210 280 Z" fill="url(#blazer)" />
-              <path d="M98 196 L120 238 L142 196 L130 190 L110 190 Z" fill="#f8fafc" />
-              <path d="M114 202 L126 202 L129 214 L120 246 L111 214 Z" fill="#b91c1c" />
-              <path d="M114 202 L126 202 L123 209 L117 209 Z" fill="#991b1b" />
-              <path d="M76 198 L98 196 L118 252 L96 230 L104 222 Z" fill="#2f3f5c" />
-              <path d="M164 198 L142 196 L122 252 L144 230 L136 222 Z" fill="#2f3f5c" />
-              {/* Schweizerkreuz-Pin */}
-              <g transform="translate(150 224)">
-                <rect x="-6" y="-6" width="12" height="12" rx="2" fill="#d52b1e" />
-                <path d="M-1.4 -4 h2.8 v2.6 h2.6 v2.8 h-2.6 v2.6 h-2.8 v-2.6 h-2.6 v-2.8 h2.6z" fill="#fff" />
-              </g>
-            </g>
-
-            {/* Kopf */}
-            <g className="expr-wrap">
-              <g className="head-group">
-                <rect x="106" y="160" width="28" height="30" rx="10" fill="#e5ad87" />
-                <ellipse cx="70" cy="120" rx="8" ry="12" fill="#eab894" />
-                <ellipse cx="170" cy="120" rx="8" ry="12" fill="#eab894" />
-                <ellipse cx="120" cy="116" rx="50" ry="58" fill="url(#skin)" />
-
-                {/* Haare (silbergrau) */}
-                <path
-                  d="M70 112 Q64 58 120 52 Q176 58 170 112 Q168 90 158 80 Q140 70 118 74 Q96 72 82 84 Q72 94 70 112 Z"
-                  fill="#a8b0bc"
-                />
-                <path d="M82 84 Q100 62 132 66 Q112 70 100 80 Z" fill="#c3c9d2" />
-
-                {/* Wangen */}
-                <circle className="cheek" cx="90" cy="138" r="8" />
-                <circle className="cheek" cx="150" cy="138" r="8" />
-
-                {/* Augen */}
-                <g className="eyes">
-                  <ellipse className="eye-white" cx="100" cy="114" rx="8.5" ry="6.5" fill="#fff" />
-                  <ellipse className="eye-white" cx="140" cy="114" rx="8.5" ry="6.5" fill="#fff" />
-                  <g className="pupils">
-                    <circle cx="100" cy="114" r="4.2" fill="#1f2937" />
-                    <circle cx="140" cy="114" r="4.2" fill="#1f2937" />
-                    <circle cx="101.6" cy="112.4" r="1.3" fill="#fff" />
-                    <circle cx="141.6" cy="112.4" r="1.3" fill="#fff" />
-                  </g>
-                  <g className="lids" fill="#eab894">
-                    <ellipse cx="100" cy="114" rx="9.5" ry="7.5" />
-                    <ellipse cx="140" cy="114" rx="9.5" ry="7.5" />
-                  </g>
-                </g>
-
-                {/* Brille */}
-                <g fill="none" stroke="#334155" strokeWidth="2.6">
-                  <rect x="84" y="102" width="32" height="24" rx="10" />
-                  <rect x="124" y="102" width="32" height="24" rx="10" />
-                  <path d="M116 112 Q120 109 124 112" />
-                  <path d="M84 110 L72 107" />
-                  <path d="M156 110 L168 107" />
-                </g>
-
-                {/* Augenbrauen */}
-                <path className="brow brow-left" d="M88 95 Q100 88 112 94" />
-                <path className="brow brow-right" d="M128 94 Q140 88 152 95" />
-
-                {/* Nase */}
-                <path d="M120 118 Q115 133 122 135" fill="none" stroke="#c98d68" strokeWidth="2.4" strokeLinecap="round" />
-
-                {/* Mund */}
-                <path ref={mouthRef} d={mouthPath(0, 0.3)} fill="#7f1d1d" stroke="#7f1d1d" strokeWidth="2.2" strokeLinejoin="round" />
-                <rect ref={teethRef} x="110" y="148" width="20" height="4" rx="1.5" fill="#fff" opacity="0" clipPath="url(#mouth-clip)" />
-              </g>
-            </g>
-
-            {/* Hand am Kinn (Nachdenken) */}
-            <g className="hand">
-              <path d="M200 282 Q196 220 160 186" fill="none" stroke="#24324a" strokeWidth="24" strokeLinecap="round" />
-              <ellipse cx="150" cy="174" rx="15" ry="12" fill="#eab894" />
-              <path d="M140 166 Q146 160 154 164" fill="none" stroke="#c98d68" strokeWidth="2" strokeLinecap="round" />
-            </g>
+        {/* Gedanken-Chip */}
+        <g className="thought">
+          <circle cx="178" cy="62" r="3" />
+          <circle cx="188" cy="50" r="4.5" />
+          <g className="thought-cloud">
+            <rect x="186" y="14" width="44" height="26" rx="13" />
+            <text x="208" y="32" textAnchor="middle" className="thought-sign">§</text>
           </g>
         </g>
       </svg>
 
-      <div className="mt-2 flex items-center gap-2 text-sm font-medium text-slate-600 dark:text-slate-300" aria-live="polite">
+      <div className="mt-3 flex items-center gap-2 text-sm font-medium text-slate-600 dark:text-slate-300" aria-live="polite">
         <span className={`status-dot status-${state}`} />
         {STATUS[state]}
       </div>
