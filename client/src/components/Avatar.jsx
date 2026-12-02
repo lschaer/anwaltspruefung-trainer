@@ -8,6 +8,22 @@ const STATUS = {
   talking: 'Spricht …',
 };
 
+// Blicksteuerung: Augenmitte (SVG-Koordinaten) und maximale Pupillenauslenkung
+const EYES_X = 120;
+const EYES_Y = 113;
+const GAZE_MAX_X = 3.4;
+const GAZE_MAX_Y = 2.6;
+const MOUSE_IDLE_MS = 2500;
+
+/** Eigenständige Blickziele je nach Zustand (Werte in -1..1). */
+function autonomousTarget(state) {
+  const r = (a, b) => a + Math.random() * (b - a);
+  if (state === 'thinking') return { x: r(0.3, 1), y: r(-1, -0.6) }; // nach oben, überlegend
+  if (state === 'listening') return Math.random() < 0.7 ? { x: r(-0.2, 0.2), y: r(0.1, 0.4) } : { x: r(-0.6, 0.6), y: r(-0.2, 0.4) };
+  if (state === 'talking') return Math.random() < 0.6 ? { x: r(-0.15, 0.15), y: r(0, 0.25) } : { x: r(-0.7, 0.7), y: r(-0.3, 0.3) };
+  return Math.random() < 0.35 ? { x: 0, y: 0 } : { x: r(-0.9, 0.9), y: r(-0.5, 0.5) };
+}
+
 const MOUTH_X = 120;
 const MOUTH_Y = 141;
 
@@ -34,11 +50,28 @@ function mouthPath(open, smile) {
  * expression: neutral | encouraging | probing
  */
 export default function Avatar({ state = 'idle', expression = 'neutral' }) {
+  const svgRef = useRef(null);
+  const pupilsRef = useRef(null);
   const mouthRef = useRef(null);
   const teethRef = useRef(null);
   const clipRef = useRef(null);
   const [blink, setBlink] = useState(false);
   const live = useRef({ state, expression, open: 0, smile: 0.3 });
+  // Blick: aktuelle Position, Ziel, Mausposition
+  const gaze = useRef({ x: 0, y: 0, tx: 0, ty: 0, mouseX: 0, mouseY: 0, mouseAt: -Infinity, nextSaccade: 0 });
+
+  // Mausbewegungen auf der ganzen Seite verfolgen (Touch/Stift ignorieren)
+  useEffect(() => {
+    const onMove = (e) => {
+      if (e.pointerType && e.pointerType !== 'mouse') return;
+      const g = gaze.current;
+      g.mouseX = e.clientX;
+      g.mouseY = e.clientY;
+      g.mouseAt = performance.now();
+    };
+    window.addEventListener('pointermove', onMove, { passive: true });
+    return () => window.removeEventListener('pointermove', onMove);
+  }, []);
   live.current.state = state;
   live.current.expression = expression;
 
@@ -70,6 +103,36 @@ export default function Avatar({ state = 'idle', expression = 'neutral' }) {
       const s = live.current;
       const targetOpen = s.state === 'talking' ? lipSync.value(now) : 0;
       const targetSmile = s.expression === 'encouraging' ? 1 : s.expression === 'probing' ? 0 : s.state === 'listening' ? 0.45 : 0.3;
+      // ── Blick ──
+      const g = gaze.current;
+      const svg = svgRef.current;
+      if (svg && now - g.mouseAt < MOUSE_IDLE_MS) {
+        // Maus folgen: Mausposition in SVG-Koordinaten umrechnen
+        const rect = svg.getBoundingClientRect();
+        const mx = ((g.mouseX - rect.left) / rect.width) * 240;
+        const my = ((g.mouseY - rect.top) / rect.height) * 280;
+        const dx = mx - EYES_X;
+        const dy = my - EYES_Y;
+        const dist = Math.hypot(dx, dy) || 1;
+        const reach = Math.min(1, dist / 140); // nahe Maus → kleinere Auslenkung
+        g.tx = (dx / dist) * reach;
+        g.ty = (dy / dist) * reach;
+        g.nextSaccade = now + 800 + Math.random() * 1200;
+      } else if (now >= g.nextSaccade) {
+        // Eigenständige Blicksprünge
+        const t = autonomousTarget(s.state);
+        g.tx = t.x;
+        g.ty = t.y;
+        g.nextSaccade = now + 1500 + Math.random() * 2500;
+      }
+      // Zeitbasierte Glättung (unabhängig von der Bildrate): ~90 % des Weges in ~150 ms
+      const dt = Math.min(200, now - (g.last ?? now));
+      g.last = now;
+      const k = 1 - Math.exp(-dt / 65);
+      g.x += (g.tx - g.x) * k;
+      g.y += (g.ty - g.y) * k;
+      pupilsRef.current?.setAttribute('transform', `translate(${(g.x * GAZE_MAX_X).toFixed(2)} ${(g.y * GAZE_MAX_Y).toFixed(2)})`);
+
       s.open += (targetOpen - s.open) * 0.45;
       s.smile += (targetSmile - s.smile) * 0.08;
       const d = mouthPath(s.open, s.smile);
@@ -85,6 +148,7 @@ export default function Avatar({ state = 'idle', expression = 'neutral' }) {
   return (
     <div className="flex flex-col items-center select-none">
       <svg
+        ref={svgRef}
         viewBox="0 0 240 280"
         className={`avatar state-${state} expr-${expression} ${blink ? 'blink' : ''} w-full max-w-[340px]`}
         role="img"
@@ -145,15 +209,15 @@ export default function Avatar({ state = 'idle', expression = 'neutral' }) {
                   <circle className="cheek" cx="146" cy="132" r="7" />
 
                   {/* Augen (Punkte) */}
-                  <g className="pupils">
+                  <g className="pupils" ref={pupilsRef}>
                     <ellipse cx="102" cy="113" rx="3.6" ry="4.3" fill={INK} />
                     <ellipse cx="138" cy="113" rx="3.6" ry="4.3" fill={INK} />
                     <circle cx="103.3" cy="111.4" r="1.1" fill="#fff" />
                     <circle cx="139.3" cy="111.4" r="1.1" fill="#fff" />
                   </g>
                   <g className="lids" fill={SKIN}>
-                    <ellipse cx="102" cy="113" rx="6.5" ry="6" />
-                    <ellipse cx="138" cy="113" rx="6.5" ry="6" />
+                    <ellipse cx="102" cy="113" rx="7.6" ry="7.4" />
+                    <ellipse cx="138" cy="113" rx="7.6" ry="7.4" />
                   </g>
 
                   {/* Brille: dünne, runde Fassung */}

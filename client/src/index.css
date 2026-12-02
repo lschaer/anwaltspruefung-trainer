@@ -47,7 +47,6 @@ body {
 .avatar .figure,
 .avatar .expr-wrap,
 .avatar .head-group,
-.avatar .pupils,
 .avatar .brow,
 .avatar .hand,
 .avatar .thought {
@@ -59,26 +58,18 @@ body {
 .avatar .head-group,
 .avatar .expr-wrap { transform-origin: 120px 164px; }
 
-/* idle: Atmen + gelegentliches Umherschauen */
+/* idle: Atmen (Blick wird per JS gesteuert: Maus folgen bzw. eigenständige Blicksprünge) */
 .avatar .figure { animation: breathe 4.6s ease-in-out infinite; }
-.avatar.state-idle .pupils { animation: look-around 9s ease-in-out infinite; }
 
 @keyframes breathe {
   0%, 100% { transform: translateY(0) scale(1, 1); }
   50% { transform: translateY(-1.6px) scale(1.006, 1.012); }
-}
-@keyframes look-around {
-  0%, 30%, 100% { transform: translate(0, 0); }
-  36%, 50% { transform: translate(-2.5px, 0.5px); }
-  58%, 72% { transform: translate(2.5px, -0.5px); }
-  78% { transform: translate(0, 0); }
 }
 
 /* listening: nach vorne lehnen, aufmerksame Brauen, langsames Nicken */
 .avatar.state-listening .lean { transform: translateY(4px) scale(1.04); }
 .avatar.state-listening .head-group { animation: slow-nod 3.6s ease-in-out infinite; }
 .avatar.state-listening .brow { transform: translateY(-2.5px); }
-.avatar.state-listening .pupils { transform: translate(0, 1px); }
 
 @keyframes slow-nod {
   0%, 55%, 100% { transform: translateY(0) rotate(0); }
@@ -88,7 +79,6 @@ body {
 
 /* thinking: Blick nach oben, Hand am Kinn, Gedanken-Chip */
 .avatar.state-thinking .head-group { transform: rotate(-5deg) translateY(-1px); }
-.avatar.state-thinking .pupils { transform: translate(3px, -3px); }
 .avatar.state-thinking .brow-right { transform: translateY(-3px); }
 .avatar .hand { opacity: 0; transform: translate(26px, 60px); }
 .avatar.state-thinking .hand { opacity: 1; transform: translate(0, 0); }
