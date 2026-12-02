@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<meta name="robots" content="noindex" />
+<title>Sprachtest</title>
+<style>
+  body { font: 16px -apple-system, system-ui, sans-serif; margin: 0; padding: 16px; background: #f5f3ee; color: #1c1917; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p { margin: 0 0 12px; color: #57534e; font-size: 14px; }
+  button, select { font: inherit; width: 100%; margin: 6px 0; padding: 14px; border-radius: 14px; border: 0; }
+  button { background: #166534; color: #fff; font-weight: 600; text-align: left; }
+  select { background: #fff; border: 1px solid #d6d3d1; }
+  #log { font: 12px ui-monospace, monospace; white-space: pre-wrap; background: #fff; border-radius: 12px; padding: 12px; margin-top: 12px; min-height: 120px; }
+</style>
+</head>
+<body>
+<h1>Sprachtest</h1>
+<p>Lautlos-Schalter aus, Lautstärke hoch. Dann die Knöpfe der Reihe nach antippen und notieren, bei welchen du etwas hörst.</p>
+<button id="b1">1 · Standardstimme des Systems</button>
+<button id="b2">2 · Stimme, die die App wählt</button>
+<button id="b3">3 · Wie der Test-Knopf der App</button>
+<select id="sel"></select>
+<button id="b4">4 · Ausgewählte Stimme oben</button>
+<div id="log"></div>
+<script>
+  const s = window.speechSynthesis;
+  const logEl = document.getElementById('log');
+  const L = (m) => (logEl.textContent += m + '\n');
+  const TEXT = 'Grüezi. Prüfen Sie bitte Artikel 41 des Obligationenrechts.';
+  const keep = [];
+  const NATURAL = /(natural|neural|premium|enhanced|erweitert|online|google|siri)/i;
+  const NOVELTY = /\b(eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox)\b/i;
+  const rank = (v) => {
+    const l = v.lang.toLowerCase();
+    return (l === 'de-ch' ? 40 : l === 'de-de' ? 30 : 20) + (NATURAL.test(v.name) ? 50 : 0) + (v.localService ? 2 : 0);
+  };
+  const german = () =>
+    s.getVoices()
+      .filter((v) => v.lang && v.lang.toLowerCase().startsWith('de') && !NOVELTY.test(v.name))
+      .sort((a, b) => rank(b) - rank(a) || a.name.localeCompare(b.name));
+
+  function utt(text, voice, vol = 1) {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = voice ? voice.lang : 'de-CH';
+    if (voice) u.voice = voice;
+    u.volume = vol;
+    const tag = vol ? (voice ? voice.name : 'System') : 'stumm';
+    u.onstart = () => L('  ▶ Start (' + tag + ')');
+    u.onend = () => L('  ■ Ende (' + tag + ')');
+    u.onerror = (e) => L('  ✖ Fehler ' + e.error + ' (' + tag + ')');
+    keep.push(u);
+    return u;
+  }
+  function fill() {
+    const g = german();
+    const sel = document.getElementById('sel');
+    sel.innerHTML = g.map((v, i) => '<option value="' + i + '">' + v.name + ' · ' + v.lang + (v.localService ? '' : ' · online') + '</option>').join('');
+    return g;
+  }
+  function info() {
+    const g = fill();
+    L('Browser: ' + navigator.userAgent.replace(/^Mozilla\/5.0 /, ''));
+    L('Deutsche Stimmen: ' + g.length + (g[0] ? ' · App wählt: ' + g[0].name : ''));
+    L('audioSession: ' + (navigator.audioSession ? navigator.audioSession.type : 'nicht vorhanden'));
+  }
+  info();
+  s.addEventListener && s.addEventListener('voiceschanged', () => { fill(); L('(Stimmen geladen: ' + german().length + ')'); });
+
+  document.getElementById('b1').onclick = () => { L('— 1 System'); s.speak(utt(TEXT, null)); };
+  document.getElementById('b2').onclick = () => { L('— 2 App-Stimme'); s.speak(utt(TEXT, german()[0] || null)); };
+  document.getElementById('b3').onclick = () => {
+    L('— 3 wie Test-Knopf');
+    if (!s.speaking && !s.pending) s.speak(utt(' ', null, 0));
+    s.speak(utt(TEXT, german()[0] || null));
+  };
+  document.getElementById('b4').onclick = () => {
+    const v = german()[Number(document.getElementById('sel').value)] || null;
+    L('— 4 ' + (v ? v.name : 'keine'));
+    s.speak(utt(TEXT, v));
+  };
+</script>
+</body>
+</html>

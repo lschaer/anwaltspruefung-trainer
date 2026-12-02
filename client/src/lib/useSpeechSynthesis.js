@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { normalizeForSpeech } from './ttsNormalizer.js';
 import { lipSync } from './lipSync.js';
 import { api } from './api.js';
-import { isIOS, setAudioSession } from './audioSession.js';
+import { isIOS } from './audioSession.js';
 
 // Safari/iOS verschluckt Utterances, die direkt nach cancel() gestartet werden
 const AFTER_CANCEL_MS = isIOS ? 150 : 0;
@@ -79,6 +79,8 @@ export function useSpeechSynthesis({ cloudVoices = [] } = {}) {
   const tokenRef = useRef(0);
   const audioRef = useRef(null);
   const urlRef = useRef(null);
+  const realSpeechRef = useRef(false); // eigene (hörbare) Utterances in der Warteschlange
+  const lastCancelRef = useRef(0);
 
   useEffect(() => {
     if (!synth) return;
@@ -128,7 +130,6 @@ export function useSpeechSynthesis({ cloudVoices = [] } = {}) {
 
   /** Im Klick-Kontext aufrufen: erlaubt spätere Wiedergabe ohne erneute Nutzeraktion (Autoplay-Regeln). */
   const unlock = useCallback(() => {
-    setAudioSession('playback');
     try {
       // iOS ignoriert leere Utterances – ein stummes Leerzeichen schaltet die Ausgabe zuverlässig frei
       if (synth && !synth.speaking && !synth.pending) {
@@ -159,7 +160,12 @@ export function useSpeechSynthesis({ cloudVoices = [] } = {}) {
   const cancel = useCallback(() => {
     tokenRef.current++;
     queueRef.current = [];
-    if (synth && (synth.speaking || synth.pending)) synth.cancel();
+    // Nur echte Ausgabe abbrechen – nicht das stumme Freischalt-Leerzeichen (iOS verschluckt sonst den nächsten Satz)
+    if (synth && realSpeechRef.current) {
+      synth.cancel();
+      lastCancelRef.current = performance.now();
+    }
+    realSpeechRef.current = false;
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.onended = audioRef.current.onerror = null;
@@ -173,17 +179,14 @@ export function useSpeechSynthesis({ cloudVoices = [] } = {}) {
   /** Browser-Stimme (SpeechSynthesis), satzweise. */
   const speakBrowser = (text, bVoice, token, resolve, onStart) => {
     if (!synth) return resolve(false);
-    setAudioSession('playback');
-    let delay = 0;
-    if (synth.speaking || synth.pending) {
-      synth.cancel();
-      delay = AFTER_CANCEL_MS;
-    }
+    // cancel() lief bereits in speak(); direkt danach sprechen verschluckt iOS → kurz warten
+    const delay = Math.max(0, lastCancelRef.current + AFTER_CANCEL_MS - performance.now());
     const chunks = splitSentences(text);
     let started = false;
     const finish = (completed) => {
       if (token !== tokenRef.current) return resolve(false);
       queueRef.current = [];
+      realSpeechRef.current = false;
       lipSync.stop();
       setSpeaking(false);
       resolve(completed);
@@ -217,6 +220,7 @@ export function useSpeechSynthesis({ cloudVoices = [] } = {}) {
     });
     const run = () => {
       if (token !== tokenRef.current) return resolve(false);
+      realSpeechRef.current = true;
       queueRef.current.forEach((u) => synth.speak(u));
       if (synth.paused) synth.resume(); // Chrome hängt gelegentlich im "paused"-Zustand
     };
