@@ -252,17 +252,22 @@ export default function App() {
   return (
     <div className="flex min-h-screen flex-col">
       {/* Kopfzeile */}
-      <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-          <div className="flex items-center gap-2.5">
-            <svg viewBox="0 0 32 32" className="h-8 w-8 shrink-0" aria-hidden>
-              <rect width="32" height="32" rx="7" fill="#d52b1e" />
-              <path d="M13 6h6v7h7v6h-7v7h-6v-7H6v-6h7z" fill="#fff" />
+      <header className="sticky top-0 z-40 bg-slate-100/75 backdrop-blur-md dark:bg-slate-950/75">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4">
+          <div className="flex items-center gap-3">
+            <svg viewBox="0 0 32 32" className="h-6 w-6 shrink-0" aria-hidden>
+              <circle cx="16" cy="16" r="16" fill="#d52b1e" />
+              <path d="M14 8.5h4v5.5h5.5v4H18v5.5h-4V18H8.5v-4H14z" fill="#fff" />
             </svg>
-            <div className="leading-tight">
-              <h1 className="text-base font-bold">Anwaltsprüfung · Mündlich</h1>
-              <p className="text-xs text-slate-500">{phase === 'exam' ? MODE_LABEL[mode] : 'Interaktiver Prüfungstrainer'}</p>
-            </div>
+            <h1 className="text-[15px] font-semibold tracking-tight">
+              Anwaltsprüfung
+              <span className="font-normal text-slate-400 dark:text-slate-500"> / mündlich</span>
+            </h1>
+            {phase === 'exam' && authSession && (
+              <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-medium text-slate-600 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-800">
+                {MODE_LABEL[mode]}
+              </span>
+            )}
           </div>
 
           <div className="ml-auto flex flex-wrap items-center gap-2">
