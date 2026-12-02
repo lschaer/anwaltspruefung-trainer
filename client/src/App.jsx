@@ -5,6 +5,7 @@ import Transcript from './components/Transcript.jsx';
 import ReferenceCard from './components/ReferenceCard.jsx';
 import DebriefModal from './components/DebriefModal.jsx';
 import AuthScreen from './components/AuthScreen.jsx';
+import { TalkButton, IconReplay, IconStop, IconSend } from './components/Controls.jsx';
 import { api } from './lib/api.js';
 import { supabase, supabaseConfigured, needsPasswordFromLink } from './lib/supabase.js';
 import { useSpeechSynthesis } from './lib/useSpeechSynthesis.js';
@@ -20,6 +21,7 @@ const VOICE_TEST = 'Grüezi. Prüfen Sie bitte Art. 41 Abs. 1 OR bzw. Art. 97 OR
 
 const now = () => new Date().toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' });
 let nextId = 1;
+
 
 function readFlag(key) {
   try {
@@ -400,40 +402,29 @@ export default function App() {
             )}
 
             <div className="flex w-full max-w-xl flex-col items-center gap-4">
-              <div className="flex items-center gap-3">
-                {lastExaminer && (
+              <div className="flex items-center gap-4">
+                {lastExaminer ? (
                   <button
                     type="button"
                     onClick={() => (tts.speaking ? tts.cancel() : tts.speak(lastExaminer.text))}
                     disabled={waiting}
-                    className="h-12 w-12 rounded-full border border-stone-300 text-lg hover:bg-stone-100 disabled:opacity-40 dark:border-stone-700 dark:hover:bg-stone-800"
+                    className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-stone-600 shadow-sm ring-1 ring-stone-200 transition hover:text-stone-900 hover:ring-stone-300 disabled:opacity-40 dark:bg-stone-800 dark:text-stone-300 dark:ring-stone-700 dark:hover:text-white"
                     title={tts.speaking ? 'Sprachausgabe stoppen' : 'Letzte Frage wiederholen'}
                     aria-label={tts.speaking ? 'Sprachausgabe stoppen' : 'Letzte Frage wiederholen'}
                   >
-                    {tts.speaking ? '■' : '↻'}
+                    {tts.speaking ? <IconStop /> : <IconReplay />}
                   </button>
+                ) : (
+                  <div className="w-11" />
                 )}
-                <button
-                  type="button"
-                  onPointerDown={(e) => {
-                    e.preventDefault();
-                    pressStart();
-                  }}
-                  onPointerUp={pressEnd}
-                  onPointerLeave={pressEnd}
-                  onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
+                <TalkButton
+                  listening={rec.listening}
+                  waiting={waiting}
                   disabled={!rec.supported || waiting}
-                  className={`flex h-20 w-20 touch-none flex-col items-center justify-center rounded-full text-white shadow-lg transition select-none disabled:opacity-40 ${
-                    rec.listening ? 'scale-110 bg-teal-600 ring-8 ring-teal-500/25' : 'bg-accent hover:bg-accent-dark'
-                  }`}
-                  aria-label="Sprechen (gedrückt halten oder Leertaste)"
-                >
-                  <svg viewBox="0 0 24 24" className="h-7 w-7" fill="currentColor" aria-hidden>
-                    <path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2Z" />
-                  </svg>
-                  <span className="text-[11px] font-semibold">Sprechen</span>
-                </button>
-                <div className="w-12" />
+                  onPressStart={pressStart}
+                  onPressEnd={pressEnd}
+                />
+                <div className="w-11" />
               </div>
               <p className="text-center text-xs text-stone-500">
                 {rec.listening
@@ -444,20 +435,25 @@ export default function App() {
                 {rec.listening && <span className="ml-1 text-stone-400">({rec.lang})</span>}
               </p>
 
-              <form onSubmit={submitTyped} className="flex w-full gap-2">
+              <form
+                onSubmit={submitTyped}
+                className="flex w-full items-center gap-2 rounded-full bg-white p-1.5 pl-5 shadow-sm ring-1 ring-stone-200 focus-within:ring-2 focus-within:ring-accent/40 dark:bg-stone-800 dark:ring-stone-700"
+              >
                 <input
                   value={typed}
                   onChange={(e) => setTyped(e.target.value)}
-                  placeholder="… oder Antwort eintippen"
-                  className="min-w-0 flex-1 rounded-full border border-stone-300 bg-white px-4 py-2 text-sm focus:border-accent focus:outline-none dark:border-stone-700 dark:bg-stone-800"
+                  placeholder="Oder Antwort eintippen …"
+                  className="min-w-0 flex-1 bg-transparent text-sm placeholder:text-stone-400 focus:outline-none"
                   aria-label="Antwort eintippen"
                 />
                 <button
                   type="submit"
                   disabled={!typed.trim() || waiting}
-                  className="rounded-full bg-stone-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40 dark:bg-white dark:text-stone-900"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-white transition hover:bg-accent-dark disabled:bg-stone-200 disabled:text-stone-400 dark:disabled:bg-stone-700"
+                  aria-label="Antwort senden"
+                  title="Senden"
                 >
-                  Senden
+                  <IconSend />
                 </button>
               </form>
             </div>
