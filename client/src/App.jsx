@@ -6,7 +6,7 @@ import ReferenceCard from './components/ReferenceCard.jsx';
 import DebriefModal from './components/DebriefModal.jsx';
 import AuthScreen from './components/AuthScreen.jsx';
 import { api } from './lib/api.js';
-import { supabase, supabaseConfigured } from './lib/supabase.js';
+import { supabase, supabaseConfigured, needsPasswordFromLink } from './lib/supabase.js';
 import { useSpeechSynthesis } from './lib/useSpeechSynthesis.js';
 import { useSpeechRecognition } from './lib/useSpeechRecognition.js';
 
@@ -31,7 +31,7 @@ function readFlag(key) {
 
 export default function App() {
   const [authSession, setAuthSession] = useState(undefined); // undefined = lädt, null = abgemeldet
-  const [recovery, setRecovery] = useState(false);
+  const [recovery, setRecovery] = useState(needsPasswordFromLink);
   const [phase, setPhase] = useState('setup');
   const [health, setHealth] = useState(null);
   const [starting, setStarting] = useState(false);
@@ -67,7 +67,10 @@ export default function App() {
   // Login-Status (Supabase Auth)
   useEffect(() => {
     if (!supabase) return;
-    supabase.auth.getSession().then(({ data }) => setAuthSession(data.session ?? null));
+    supabase.auth.getSession().then(({ data }) => {
+      setAuthSession(data.session ?? null);
+      if (!data.session) setRecovery(false); // abgelaufener oder ungültiger Link → normale Anmeldung
+    });
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
       setAuthSession(session ?? null);
       if (event === 'PASSWORD_RECOVERY') setRecovery(true);
@@ -263,7 +266,7 @@ export default function App() {
           </div>
 
           <div className="ml-auto flex flex-wrap items-center gap-2">
-            {tts.supported && (
+            {tts.supported && authSession && !recovery && (
               <div className="flex items-center gap-1.5">
                 <label htmlFor="voice" className="sr-only">
                   Stimme
@@ -327,7 +330,7 @@ export default function App() {
               </>
             )}
 
-            {authSession && (
+            {authSession && !recovery && (
               <div className="flex items-center gap-2 border-l border-slate-200 pl-3 dark:border-slate-700">
                 <span className="hidden max-w-[160px] truncate text-xs text-slate-500 md:inline" title={authSession.user.email}>
                   {authSession.user.email}
@@ -365,10 +368,7 @@ export default function App() {
         <main className="flex flex-1 items-center justify-center text-sm text-slate-500">Lädt …</main>
       ) : !authSession || recovery ? (
         <main className="flex flex-1 flex-col items-center">
-          <div className="mt-6 w-40 sm:w-48">
-            <Avatar state="idle" expression="neutral" />
-          </div>
-          <AuthScreen recovery={recovery} onRecovered={() => setRecovery(false)} />
+          <AuthScreen setPassword={recovery && Boolean(authSession)} onPasswordSet={() => setRecovery(false)} />
         </main>
       ) : phase === 'setup' ? (
         <main className="flex flex-1 flex-col items-center">

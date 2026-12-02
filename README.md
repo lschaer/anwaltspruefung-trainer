@@ -47,9 +47,9 @@ eintippen). Beim ersten «Sprechen» fragt der Browser nach dem Mikrofonzugriff.
 | Supabase-Secret | `ALLOWED_ORIGINS` | optional, erlaubte Web-Origins (CORS) |
 | GitHub-Variable / `client/.env.local` | `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` | öffentliche Supabase-Zugangsdaten |
 
-**Registrierungen:** Standardmässig kann sich jede Person ein Konto anlegen – und damit auf Ihre
-Kosten Claude nutzen. Wer nur bestimmte Personen zulassen will: in Supabase unter *Authentication →
-Sign In / Providers* «Allow new users to sign up» deaktivieren und Personen per *Invite user* einladen.
+**Zugang nur per Einladung:** Öffentliche Registrierung ist deaktiviert (`enable_signup: false`).
+Neue Personen in Supabase unter *Authentication → Users → Invite user* einladen; der Link in der
+E-Mail führt auf die Seite «Passwort festlegen». Die Anmeldeseite zeigt nur E-Mail und Passwort.
 
 ## Bedienung
 
