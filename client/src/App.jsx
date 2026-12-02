@@ -384,14 +384,6 @@ export default function App() {
             <Avatar state={starting || tts.preparing ? 'thinking' : tts.speaking ? 'talking' : 'idle'} expression="neutral" />
           </div>
           <SetupScreen onStart={startExam} busy={starting} health={health} />
-          {tts.supported && tts.voices.length > 0 && !tts.hasNaturalVoice && (
-            <p className="mx-4 mb-10 max-w-xl rounded-2xl bg-white p-4 text-sm text-stone-600 ring-1 ring-stone-200 dark:bg-stone-900 dark:text-stone-300 dark:ring-stone-800">
-              <strong className="text-stone-900 dark:text-stone-100">Tipp für eine natürlichere Stimme:</strong> Unter macOS{' '}
-              <em>Systemeinstellungen → Bedienungshilfen → Gesprochene Inhalte → Systemstimme → Stimmen verwalten</em> eine
-              deutsche Stimme in «Premium»- oder «Erweitert»-Qualität laden (z.&nbsp;B. Anna oder Markus) und danach diese Seite
-              neu laden. In Chrome klingt auch «Google Deutsch» gut.
-            </p>
-          )}
         </main>
       ) : (
         <main className="mx-auto grid w-full max-w-7xl flex-1 gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_420px]">
