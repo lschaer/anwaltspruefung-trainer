@@ -18,8 +18,10 @@ const MODEL = Deno.env.get('ANTHROPIC_MODEL') || 'claude-opus-5-5';
 const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
 const MAX_TEXT_NOTES = 400_000; // Zeichen
 const MAX_TTS_CHARS = 3000;
-// Erlaubte Azure-Stimmen (Schweizer Hochdeutsch)
-const AZURE_VOICES = ['de-CH-JanNeural', 'de-CH-LeniNeural'];
+// Erlaubte Azure-Stimmen: männlich, Hochdeutsch; die erste ist Standard. Ist eine Stimme in der
+// Region nicht verfügbar, wird auf AZURE_FALLBACK_VOICE ausgewichen.
+const AZURE_VOICES = ['de-DE-FlorianMultilingualNeural', 'de-DE-ConradNeural', 'de-DE-KillianNeural'];
+const AZURE_FALLBACK_VOICE = 'de-DE-ConradNeural';
 const ALLOWED_ORIGINS = (Deno.env.get('ALLOWED_ORIGINS') ||
   'https://study.luciusschaerer.space,http://localhost:5173,http://127.0.0.1:5173')
   .split(',')
@@ -148,15 +150,16 @@ const escapeXml = (t: string) =>
   t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 
 /** Text per Azure Speech (neuronale Stimme) in MP3 umwandeln. */
-async function synthesize(text: string, voice: string, rate: number): Promise<ArrayBuffer> {
+async function synthesize(text: string, voice: string, rate: number, retry = true): Promise<ArrayBuffer> {
   const key = Deno.env.get('AZURE_SPEECH_KEY');
   const region = Deno.env.get('AZURE_SPEECH_REGION');
   if (!key || !region) throw new ExamError('Cloud-Stimme ist nicht eingerichtet (AZURE_SPEECH_KEY / AZURE_SPEECH_REGION fehlen).', 503);
   const v = AZURE_VOICES.includes(voice) ? voice : AZURE_VOICES[0];
   const pct = Math.round((Math.min(1.5, Math.max(0.5, rate || 1)) - 1) * 100);
   const ssml =
-    `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="de-CH">` +
-    `<voice name="${v}"><prosody rate="${pct >= 0 ? '+' : ''}${pct}%">${escapeXml(text)}</prosody></voice></speak>`;
+    `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="de-DE">` +
+    // <lang> verhindert, dass mehrsprachige Stimmen bei Fachbegriffen die Sprache wechseln
+    `<voice name="${v}"><lang xml:lang="de-DE"><prosody rate="${pct >= 0 ? '+' : ''}${pct}%">${escapeXml(text)}</prosody></lang></voice></speak>`;
   const res = await fetch(`https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`, {
     method: 'POST',
     headers: {
@@ -168,6 +171,10 @@ async function synthesize(text: string, voice: string, rate: number): Promise<Ar
     body: ssml,
   });
   if (res.status === 401 || res.status === 403) throw new ExamError('Azure-Schlüssel oder -Region ist ungültig.', 502);
+  if (res.status === 400 && retry && v !== AZURE_FALLBACK_VOICE) {
+    console.warn(`Azure-Stimme ${v} nicht verfügbar – weiche auf ${AZURE_FALLBACK_VOICE} aus.`);
+    return synthesize(text, AZURE_FALLBACK_VOICE, rate, false);
+  }
   if (res.status === 429) throw new ExamError('Azure-Sprachkontingent erschöpft oder Rate-Limit erreicht.', 429);
   if (!res.ok) throw new ExamError(`Fehler der Azure-Sprachausgabe (${res.status}).`, 502);
   return await res.arrayBuffer();

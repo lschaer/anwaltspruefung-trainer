@@ -7,7 +7,7 @@ import { isIOS } from './audioSession.js';
 // Safari/iOS verschluckt Utterances, die direkt nach cancel() gestartet werden
 const AFTER_CANCEL_MS = isIOS ? 150 : 0;
 
-const STORAGE_VOICE = 'ap.voice2';
+const STORAGE_VOICE = 'ap.voice3'; // neu, damit die Azure-Stimme einmalig als Standard greift
 const STORAGE_RATE = 'ap.rate';
 const NATURAL_HINTS = /(natural|neural|premium|enhanced|erweitert|online|google|siri)/i;
 // Spass- und Roboterstimmen (macOS Eloquence & Effekte) – klingen unnatürlich
@@ -15,8 +15,9 @@ const NOVELTY = /\b(eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|albert|bad
 
 // Neuronale Azure-Stimmen (Anzeige-Namen)
 const CLOUD_LABELS = {
-  'de-CH-JanNeural': 'Jan · Schweiz (neuronal)',
-  'de-CH-LeniNeural': 'Leni · Schweiz (neuronal)',
+  'de-DE-FlorianMultilingualNeural': 'Florian (neuronal)',
+  'de-DE-ConradNeural': 'Conrad (neuronal)',
+  'de-DE-KillianNeural': 'Killian (neuronal)',
 };
 // Kurzes stilles WAV zum «Entsperren» der Audio-Wiedergabe im Klick-Kontext
 const SILENT_WAV =
@@ -99,7 +100,7 @@ export function useSpeechSynthesis({ cloudVoices = [] } = {}) {
   const cloudKey = cloudVoices.join(',');
   const voices = useMemo(
     () => [
-      ...cloudVoices.map((id) => ({ voiceURI: `azure:${id}`, name: CLOUD_LABELS[id] ?? id, lang: 'de-CH', cloud: true, id })),
+      ...cloudVoices.map((id) => ({ voiceURI: `azure:${id}`, name: CLOUD_LABELS[id] ?? id, lang: 'de-DE', cloud: true, id })),
       ...browserVoices,
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
