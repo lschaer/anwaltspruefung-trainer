@@ -1,0 +1,15 @@
+{
+  "name": "anwaltspruefung-trainer",
+  "private": true,
+  "version": "2.0.0",
+  "description": "Interaktiver, deutschsprachiger Lernpartner für die mündliche Anwaltsprüfung (Schweiz)",
+  "scripts": {
+    "install:all": "npm --prefix client install",
+    "dev": "npm --prefix client run dev",
+    "build": "npm --prefix client run build",
+    "test": "npm --prefix client run test:tts",
+    "db:push": "supabase db push",
+    "functions:deploy": "supabase functions deploy exam --no-verify-jwt",
+    "secrets:set": "supabase secrets set --env-file supabase/.env"
+  }
+}

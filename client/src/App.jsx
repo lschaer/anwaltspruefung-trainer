@@ -1,0 +1,487 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Avatar from './components/Avatar.jsx';
+import SetupScreen from './components/SetupScreen.jsx';
+import Transcript from './components/Transcript.jsx';
+import ReferenceCard from './components/ReferenceCard.jsx';
+import DebriefModal from './components/DebriefModal.jsx';
+import AuthScreen from './components/AuthScreen.jsx';
+import { api } from './lib/api.js';
+import { supabase, supabaseConfigured } from './lib/supabase.js';
+import { useSpeechSynthesis } from './lib/useSpeechSynthesis.js';
+import { useSpeechRecognition } from './lib/useSpeechRecognition.js';
+
+const MODE_LABEL = {
+  kurzfall: 'Kurzfälle',
+  drill: 'Normen- & Schemata-Drill',
+  notizen: 'Eigene Notizen',
+};
+
+const VOICE_TEST = 'Grüezi. Prüfen Sie bitte Art. 41 Abs. 1 OR bzw. Art. 97 OR i.V.m. Art. 8 ZGB.';
+
+const now = () => new Date().toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' });
+let nextId = 1;
+
+function readFlag(key) {
+  try {
+    return localStorage.getItem(key) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export default function App() {
+  const [authSession, setAuthSession] = useState(undefined); // undefined = lädt, null = abgemeldet
+  const [recovery, setRecovery] = useState(false);
+  const [phase, setPhase] = useState('setup');
+  const [health, setHealth] = useState(null);
+  const [starting, setStarting] = useState(false);
+  const [sessionId, setSessionId] = useState(null);
+  const [mode, setMode] = useState(null);
+  const [entries, setEntries] = useState([]);
+  const [latest, setLatest] = useState(null);
+  const [expression, setExpression] = useState('neutral');
+  const [waiting, setWaiting] = useState(false);
+  const [error, setError] = useState('');
+  const [typed, setTyped] = useState('');
+  const [handsFree, setHandsFree] = useState(() => readFlag('ap.handsFree'));
+  const [debrief, setDebrief] = useState({ open: false, loading: false, error: '', data: null });
+
+  const tts = useSpeechSynthesis();
+
+  // Refs für asynchrone Callbacks
+  const sessionRef = useRef(null);
+  const handsFreeRef = useRef(handsFree);
+  const blockedRef = useRef(false); // Modal offen / nicht in Prüfung
+  const pressRef = useRef(false);
+  sessionRef.current = sessionId;
+  handsFreeRef.current = handsFree;
+  blockedRef.current = phase !== 'exam' || debrief.open;
+
+  const addEntry = (e) => setEntries((list) => [...list, { id: nextId++, time: now(), ...e }]);
+
+  const sendAnswerRef = useRef(null);
+  const rec = useSpeechRecognition({ onFinal: (text) => sendAnswerRef.current?.(text) });
+  const listeningRef = useRef(false);
+  listeningRef.current = rec.listening;
+
+  // Login-Status (Supabase Auth)
+  useEffect(() => {
+    if (!supabase) return;
+    supabase.auth.getSession().then(({ data }) => setAuthSession(data.session ?? null));
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      setAuthSession(session ?? null);
+      if (event === 'PASSWORD_RECOVERY') setRecovery(true);
+    });
+    return () => sub.subscription.unsubscribe();
+  }, []);
+
+  const userId = authSession?.user?.id;
+  useEffect(() => {
+    if (!userId) return;
+    api.health().then(setHealth).catch(() => setHealth({ ok: false, hasKey: true }));
+  }, [userId]);
+
+  const handleReply = useCallback(
+    async (reply) => {
+      addEntry({ role: 'examiner', text: reply.spokenText, legalNotes: reply.legalNotes, citations: reply.citations });
+      setLatest(reply);
+      setExpression(reply.expression);
+      const completed = await tts.speak(reply.spokenText);
+      if ((completed || !tts.supported) && handsFreeRef.current && !blockedRef.current && rec.supported) {
+        rec.start('auto');
+      }
+    },
+    [tts, rec],
+  );
+
+  const sendAnswer = useCallback(
+    async (text) => {
+      const id = sessionRef.current;
+      if (!id || !text.trim()) return;
+      addEntry({ role: 'candidate', text: text.trim() });
+      setWaiting(true);
+      setExpression('neutral');
+      setError('');
+      try {
+        const { reply } = await api.answer(id, text.trim());
+        if (sessionRef.current !== id) return;
+        setWaiting(false);
+        handleReply(reply);
+      } catch (e) {
+        setWaiting(false);
+        setError(e.message);
+      }
+    },
+    [handleReply],
+  );
+  sendAnswerRef.current = sendAnswer;
+
+  const startExam = async ({ mode: m, area, notes }) => {
+    setStarting(true);
+    setError('');
+    // Sprachausgabe im Klick-Kontext "entsperren" (Safari/Chrome Autoplay-Regeln)
+    try {
+      window.speechSynthesis?.speak(new SpeechSynthesisUtterance(''));
+    } catch {
+      /* ignorieren */
+    }
+    try {
+      const { sessionId: id, reply } = await api.start({
+        mode: m,
+        area,
+        notes: notes ? { name: notes.name, type: notes.type, data: notes.data } : undefined,
+      });
+      setSessionId(id);
+      sessionRef.current = id;
+      setMode(m);
+      setEntries([]);
+      setLatest(null);
+      setPhase('exam');
+      blockedRef.current = false;
+      handleReply(reply);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setStarting(false);
+    }
+  };
+
+  const resetToSetup = () => {
+    tts.cancel();
+    rec.cancel();
+    if (sessionId) api.end(sessionId);
+    setSessionId(null);
+    sessionRef.current = null;
+    setEntries([]);
+    setLatest(null);
+    setExpression('neutral');
+    setWaiting(false);
+    setDebrief({ open: false, loading: false, error: '', data: null });
+    setPhase('setup');
+  };
+
+  const signOut = async () => {
+    resetToSetup();
+    await supabase?.auth.signOut();
+  };
+
+  const runDebrief = async () => {
+    tts.cancel();
+    rec.cancel();
+    setDebrief({ open: true, loading: true, error: '', data: null });
+    try {
+      const { debrief: data } = await api.debrief(sessionId);
+      setDebrief({ open: true, loading: false, error: '', data });
+    } catch (e) {
+      setDebrief({ open: true, loading: false, error: e.message, data: null });
+    }
+  };
+
+  // ── Push-to-Talk ──
+  const pressStart = useCallback(() => {
+    if (blockedRef.current || waiting || !rec.supported) return;
+    if (listeningRef.current) {
+      // Freisprechmodus läuft bereits → Klick beendet & sendet
+      rec.stop();
+      return;
+    }
+    tts.cancel(); // Unterbrechen erlaubt
+    pressRef.current = true;
+    rec.start('ptt');
+  }, [waiting, rec, tts]);
+
+  const pressEnd = useCallback(() => {
+    if (!pressRef.current) return;
+    pressRef.current = false;
+    rec.stop();
+  }, [rec]);
+
+  useEffect(() => {
+    const isField = (el) => el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable);
+    const down = (e) => {
+      if (e.code !== 'Space' || isField(e.target) || blockedRef.current) return;
+      e.preventDefault();
+      if (!e.repeat) pressStart();
+    };
+    const up = (e) => {
+      if (e.code !== 'Space' || isField(e.target)) return;
+      e.preventDefault();
+      pressEnd();
+    };
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    return () => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+    };
+  }, [pressStart, pressEnd]);
+
+  const toggleHandsFree = () => {
+    const next = !handsFree;
+    setHandsFree(next);
+    try {
+      localStorage.setItem('ap.handsFree', next ? '1' : '0');
+    } catch {
+      /* ignorieren */
+    }
+    if (next && phase === 'exam' && !waiting && !tts.speaking && !rec.listening && rec.supported) rec.start('auto');
+    if (!next && rec.listening && !pressRef.current) rec.cancel();
+  };
+
+  const submitTyped = (e) => {
+    e.preventDefault();
+    if (!typed.trim() || waiting) return;
+    tts.cancel();
+    rec.cancel();
+    sendAnswer(typed);
+    setTyped('');
+  };
+
+  const avatarState = waiting || starting ? 'thinking' : tts.speaking ? 'talking' : rec.listening ? 'listening' : 'idle';
+
+  const allCitations = useMemo(
+    () => [...new Set(entries.flatMap((e) => e.citations ?? []))],
+    [entries],
+  );
+  const lastExaminer = [...entries].reverse().find((e) => e.role === 'examiner');
+  const shownError = error || rec.error;
+
+  return (
+    <div className="flex min-h-screen flex-col">
+      {/* Kopfzeile */}
+      <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+          <div className="flex items-center gap-2.5">
+            <svg viewBox="0 0 32 32" className="h-8 w-8 shrink-0" aria-hidden>
+              <rect width="32" height="32" rx="7" fill="#d52b1e" />
+              <path d="M13 6h6v7h7v6h-7v7h-6v-7H6v-6h7z" fill="#fff" />
+            </svg>
+            <div className="leading-tight">
+              <h1 className="text-base font-bold">Anwaltsprüfung · Mündlich</h1>
+              <p className="text-xs text-slate-500">{phase === 'exam' ? MODE_LABEL[mode] : 'Interaktiver Prüfungstrainer'}</p>
+            </div>
+          </div>
+
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            {tts.supported && (
+              <div className="flex items-center gap-1.5">
+                <label htmlFor="voice" className="sr-only">
+                  Stimme
+                </label>
+                <select
+                  id="voice"
+                  value={tts.voice?.voiceURI ?? ''}
+                  onChange={(e) => tts.setVoiceURI(e.target.value)}
+                  className="max-w-[190px] rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800"
+                  title="Deutsche Systemstimme wählen"
+                >
+                  {tts.voices.length === 0 && <option value="">Keine deutsche Stimme gefunden</option>}
+                  {tts.voices.map((v) => (
+                    <option key={v.voiceURI} value={v.voiceURI}>
+                      {v.name} ({v.lang})
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={tts.rate}
+                  onChange={(e) => tts.setRate(Number(e.target.value))}
+                  className="rounded-lg border border-slate-300 bg-white px-1.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800"
+                  title="Sprechtempo"
+                  aria-label="Sprechtempo"
+                >
+                  {[0.85, 0.95, 1, 1.1, 1.2, 1.3].map((r) => (
+                    <option key={r} value={r}>
+                      {r.toFixed(2).replace(/0$/, '')}×
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => (tts.speaking ? tts.cancel() : tts.speak(VOICE_TEST))}
+                  className="rounded-lg border border-slate-300 px-2 py-1.5 text-sm hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+                  title="Stimme probehören"
+                >
+                  {tts.speaking && phase !== 'exam' ? '■' : '▶︎'} Test
+                </button>
+              </div>
+            )}
+
+            {phase === 'exam' && (
+              <>
+                <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-slate-100 dark:hover:bg-slate-800">
+                  <span className="relative inline-flex">
+                    <input type="checkbox" className="peer sr-only" checked={handsFree} onChange={toggleHandsFree} disabled={!rec.supported} />
+                    <span className="h-5 w-9 rounded-full bg-slate-300 transition peer-checked:bg-green-500 dark:bg-slate-700" />
+                    <span className="absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white shadow transition peer-checked:translate-x-4" />
+                  </span>
+                  Freisprechmodus
+                </label>
+                <button
+                  type="button"
+                  onClick={runDebrief}
+                  disabled={waiting}
+                  className="rounded-full bg-slate-900 px-4 py-1.5 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-50 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200"
+                >
+                  Prüfung beenden &amp; Auswertung
+                </button>
+              </>
+            )}
+
+            {authSession && (
+              <div className="flex items-center gap-2 border-l border-slate-200 pl-3 dark:border-slate-700">
+                <span className="hidden max-w-[160px] truncate text-xs text-slate-500 md:inline" title={authSession.user.email}>
+                  {authSession.user.email}
+                </span>
+                <button
+                  type="button"
+                  onClick={signOut}
+                  className="rounded-lg px-2 py-1.5 text-sm text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                >
+                  Abmelden
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {shownError && (
+        <div className="mx-auto mt-3 flex w-full max-w-7xl items-start gap-3 px-4">
+          <div className="flex-1 rounded-lg border border-red-300 bg-red-50 px-4 py-2.5 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/50 dark:text-red-200" role="alert">
+            {shownError}
+          </div>
+          <button type="button" onClick={() => setError('')} className="py-2 text-sm text-slate-500" aria-label="Meldung schliessen">
+            ✕
+          </button>
+        </div>
+      )}
+
+      {!supabaseConfigured ? (
+        <main className="mx-auto max-w-lg flex-1 px-4 py-16 text-center text-sm text-slate-600 dark:text-slate-400">
+          <strong>Supabase ist nicht konfiguriert.</strong> Bitte <code>VITE_SUPABASE_URL</code> und{' '}
+          <code>VITE_SUPABASE_PUBLISHABLE_KEY</code> in <code>client/.env.local</code> setzen (siehe README).
+        </main>
+      ) : authSession === undefined ? (
+        <main className="flex flex-1 items-center justify-center text-sm text-slate-500">Lädt …</main>
+      ) : !authSession || recovery ? (
+        <main className="flex flex-1 flex-col items-center">
+          <div className="mt-6 w-40 sm:w-48">
+            <Avatar state="idle" expression="neutral" />
+          </div>
+          <AuthScreen recovery={recovery} onRecovered={() => setRecovery(false)} />
+        </main>
+      ) : phase === 'setup' ? (
+        <main className="flex flex-1 flex-col items-center">
+          <div className="mt-6 w-48 sm:w-56">
+            <Avatar state={starting ? 'thinking' : tts.speaking ? 'talking' : 'idle'} expression="neutral" />
+          </div>
+          <SetupScreen onStart={startExam} busy={starting} health={health} />
+        </main>
+      ) : (
+        <main className="mx-auto grid w-full max-w-7xl flex-1 gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_420px]">
+          {/* Avatar & Bedienung */}
+          <section className="flex flex-col items-center justify-between rounded-3xl bg-gradient-to-b from-white to-slate-50 p-6 shadow-sm dark:from-slate-900 dark:to-slate-900/60">
+            <div className="flex w-full flex-1 items-center justify-center">
+              <div className="w-full max-w-[340px]">
+                <Avatar state={avatarState} expression={expression} />
+              </div>
+            </div>
+
+            {!rec.supported && (
+              <p className="mb-3 max-w-md text-center text-xs text-amber-700 dark:text-amber-300">
+                Spracherkennung wird in diesem Browser nicht unterstützt (empfohlen: Chrome, Edge oder Safari). Sie können Ihre
+                Antworten eintippen.
+              </p>
+            )}
+
+            <div className="flex w-full max-w-xl flex-col items-center gap-4">
+              <div className="flex items-center gap-3">
+                {lastExaminer && (
+                  <button
+                    type="button"
+                    onClick={() => (tts.speaking ? tts.cancel() : tts.speak(lastExaminer.text))}
+                    disabled={waiting}
+                    className="h-12 w-12 rounded-full border border-slate-300 text-lg hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:hover:bg-slate-800"
+                    title={tts.speaking ? 'Sprachausgabe stoppen' : 'Letzte Frage wiederholen'}
+                    aria-label={tts.speaking ? 'Sprachausgabe stoppen' : 'Letzte Frage wiederholen'}
+                  >
+                    {tts.speaking ? '■' : '↻'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    pressStart();
+                  }}
+                  onPointerUp={pressEnd}
+                  onPointerLeave={pressEnd}
+                  onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
+                  disabled={!rec.supported || waiting}
+                  className={`flex h-20 w-20 touch-none flex-col items-center justify-center rounded-full text-white shadow-lg transition select-none disabled:opacity-40 ${
+                    rec.listening ? 'scale-110 bg-green-600 ring-8 ring-green-500/25' : 'bg-swiss hover:bg-swiss-dark'
+                  }`}
+                  aria-label="Sprechen (gedrückt halten oder Leertaste)"
+                >
+                  <svg viewBox="0 0 24 24" className="h-7 w-7" fill="currentColor" aria-hidden>
+                    <path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2Z" />
+                  </svg>
+                  <span className="text-[11px] font-semibold">Sprechen</span>
+                </button>
+                <div className="w-12" />
+              </div>
+              <p className="text-center text-xs text-slate-500">
+                {rec.listening
+                  ? handsFree && !pressRef.current
+                    ? 'Freisprechmodus: Ihre Antwort wird nach einer kurzen Pause automatisch gesendet.'
+                    : 'Loslassen zum Senden.'
+                  : 'Taste gedrückt halten oder Leertaste halten, um zu antworten.'}
+                {rec.listening && <span className="ml-1 text-slate-400">({rec.lang})</span>}
+              </p>
+
+              <form onSubmit={submitTyped} className="flex w-full gap-2">
+                <input
+                  value={typed}
+                  onChange={(e) => setTyped(e.target.value)}
+                  placeholder="… oder Antwort eintippen"
+                  className="min-w-0 flex-1 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm focus:border-swiss focus:outline-none dark:border-slate-700 dark:bg-slate-800"
+                  aria-label="Antwort eintippen"
+                />
+                <button
+                  type="submit"
+                  disabled={!typed.trim() || waiting}
+                  className="rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40 dark:bg-white dark:text-slate-900"
+                >
+                  Senden
+                </button>
+              </form>
+            </div>
+          </section>
+
+          {/* Seitenleiste: Prüfungsprotokoll */}
+          <aside className="flex max-h-[calc(100vh-6rem)] min-h-[420px] flex-col overflow-hidden rounded-3xl bg-slate-50 shadow-sm lg:sticky lg:top-20 dark:bg-slate-900">
+            <ReferenceCard notes={latest?.legalNotes} citations={latest?.citations} allCitations={allCitations} />
+            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2.5 dark:border-slate-800">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">Prüfungsprotokoll</h2>
+              <span className="text-xs text-slate-500">{entries.length} Beiträge</span>
+            </div>
+            <div className="flex-1 overflow-y-auto">
+              <Transcript entries={entries} interim={rec.interim} thinking={waiting} />
+            </div>
+          </aside>
+        </main>
+      )}
+
+      {debrief.open && (
+        <DebriefModal
+          loading={debrief.loading}
+          error={debrief.error}
+          debrief={debrief.data}
+          onClose={() => setDebrief((d) => ({ ...d, open: false }))}
+          onRestart={resetToSetup}
+          onRetry={runDebrief}
+        />
+      )}
+    </div>
+  );
+}
