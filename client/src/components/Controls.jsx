@@ -40,12 +40,21 @@ export function TalkButton({ listening, waiting, disabled, onPressStart, onPress
       type="button"
       onPointerDown={(e) => {
         e.preventDefault();
+        // Finger bleibt «am Knopf», auch wenn er leicht verrutscht (Touch)
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          /* ignorieren */
+        }
         onPressStart?.();
       }}
       onPointerUp={onPressEnd}
-      onPointerLeave={onPressEnd}
+      onPointerCancel={onPressEnd}
+      onPointerLeave={(e) => e.pointerType === 'mouse' && onPressEnd?.()}
+      onContextMenu={(e) => e.preventDefault()}
       onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
       disabled={disabled}
+      style={{ WebkitTouchCallout: 'none', WebkitUserSelect: 'none' }}
       className={`group flex h-14 w-[296px] touch-none items-center gap-3 rounded-full py-2 pr-4 pl-2 text-white transition-all duration-300 select-none disabled:cursor-not-allowed ${
         listening
           ? 'scale-[1.04] bg-teal-600 shadow-[0_10px_30px_-8px_rgba(13,148,136,0.7)]'

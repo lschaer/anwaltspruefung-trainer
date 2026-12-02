@@ -2,6 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { normalizeForSpeech } from './ttsNormalizer.js';
 import { lipSync } from './lipSync.js';
 import { api } from './api.js';
+import { isIOS, setAudioSession } from './audioSession.js';
+
+// Safari/iOS verschluckt Utterances, die direkt nach cancel() gestartet werden
+const AFTER_CANCEL_MS = isIOS ? 150 : 0;
 
 const STORAGE_VOICE = 'ap.voice2';
 const STORAGE_RATE = 'ap.rate';
@@ -124,8 +128,15 @@ export function useSpeechSynthesis({ cloudVoices = [] } = {}) {
 
   /** Im Klick-Kontext aufrufen: erlaubt spätere Wiedergabe ohne erneute Nutzeraktion (Autoplay-Regeln). */
   const unlock = useCallback(() => {
+    setAudioSession('playback');
     try {
-      synth?.speak(new SpeechSynthesisUtterance(''));
+      // iOS ignoriert leere Utterances – ein stummes Leerzeichen schaltet die Ausgabe zuverlässig frei
+      if (synth && !synth.speaking && !synth.pending) {
+        const u = new SpeechSynthesisUtterance(' ');
+        u.volume = 0;
+        u.lang = 'de-CH';
+        synth.speak(u);
+      }
     } catch {
       /* ignorieren */
     }
@@ -148,7 +159,7 @@ export function useSpeechSynthesis({ cloudVoices = [] } = {}) {
   const cancel = useCallback(() => {
     tokenRef.current++;
     queueRef.current = [];
-    synth?.cancel();
+    if (synth && (synth.speaking || synth.pending)) synth.cancel();
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.onended = audioRef.current.onerror = null;
@@ -162,7 +173,12 @@ export function useSpeechSynthesis({ cloudVoices = [] } = {}) {
   /** Browser-Stimme (SpeechSynthesis), satzweise. */
   const speakBrowser = (text, bVoice, token, resolve, onStart) => {
     if (!synth) return resolve(false);
-    synth.cancel();
+    setAudioSession('playback');
+    let delay = 0;
+    if (synth.speaking || synth.pending) {
+      synth.cancel();
+      delay = AFTER_CANCEL_MS;
+    }
     const chunks = splitSentences(text);
     let started = false;
     const finish = (completed) => {
@@ -199,8 +215,13 @@ export function useSpeechSynthesis({ cloudVoices = [] } = {}) {
       };
       return u;
     });
-    queueRef.current.forEach((u) => synth.speak(u));
-    if (synth.paused) synth.resume(); // Chrome hängt gelegentlich im "paused"-Zustand
+    const run = () => {
+      if (token !== tokenRef.current) return resolve(false);
+      queueRef.current.forEach((u) => synth.speak(u));
+      if (synth.paused) synth.resume(); // Chrome hängt gelegentlich im "paused"-Zustand
+    };
+    if (delay) setTimeout(run, delay);
+    else run();
   };
 
   /** Spricht den Text (nach Normalisierung). Promise löst beim Ende auf (true = vollständig gesprochen). */

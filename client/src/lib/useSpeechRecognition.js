@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { setAudioSession } from './audioSession.js';
 
 const SR = typeof window !== 'undefined' ? window.SpeechRecognition || window.webkitSpeechRecognition : undefined;
 const LANGS = ['de-CH', 'de-DE'];
@@ -51,6 +52,7 @@ export function useSpeechRecognition({ onFinal }) {
     lastInterim.current = '';
     setInterim('');
 
+    setAudioSession('auto'); // iOS: Mikrofon braucht die Aufnahme-Sitzung
     const rec = new SR();
     rec.lang = LANGS[langIdx.current];
     rec.continuous = true;
@@ -85,6 +87,7 @@ export function useSpeechRecognition({ onFinal }) {
 
     rec.onend = () => {
       clearSilence();
+      setAudioSession('playback'); // iOS: Ausgabe zurück auf den Lautsprecher
       if (recRef.current === rec) recRef.current = null;
       if (restart.current) {
         const m = restart.current;
