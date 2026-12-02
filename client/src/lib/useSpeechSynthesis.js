@@ -1,12 +1,22 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { normalizeForSpeech } from './ttsNormalizer.js';
 import { lipSync } from './lipSync.js';
+import { api } from './api.js';
 
-const STORAGE_VOICE = 'ap.voiceURI';
+const STORAGE_VOICE = 'ap.voice2';
 const STORAGE_RATE = 'ap.rate';
 const NATURAL_HINTS = /(natural|neural|premium|enhanced|erweitert|online|google|siri)/i;
 // Spass- und Roboterstimmen (macOS Eloquence & Effekte) – klingen unnatürlich
 const NOVELTY = /\b(eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox)\b/i;
+
+// Neuronale Azure-Stimmen (Anzeige-Namen)
+const CLOUD_LABELS = {
+  'de-CH-JanNeural': 'Jan · Schweiz (neuronal)',
+  'de-CH-LeniNeural': 'Leni · Schweiz (neuronal)',
+};
+// Kurzes stilles WAV zum «Entsperren» der Audio-Wiedergabe im Klick-Kontext
+const SILENT_WAV =
+  'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=';
 
 const synth = typeof window !== 'undefined' ? window.speechSynthesis : undefined;
 
@@ -51,14 +61,20 @@ function splitSentences(text) {
   return chunks;
 }
 
-export function useSpeechSynthesis() {
-  const supported = Boolean(synth);
-  const [voices, setVoices] = useState([]);
+/**
+ * Sprachausgabe: neuronale Cloud-Stimme (Azure, falls eingerichtet) oder Browser-Stimme.
+ * cloudVoices: vom Server gemeldete Azure-Stimmen (leer = nicht eingerichtet).
+ */
+export function useSpeechSynthesis({ cloudVoices = [] } = {}) {
+  const [browserVoices, setBrowserVoices] = useState([]);
   const [voiceURI, setVoiceURIState] = useState(() => readStorage(STORAGE_VOICE, ''));
   const [rate, setRateState] = useState(() => Number(readStorage(STORAGE_RATE, '1')) || 1);
   const [speaking, setSpeaking] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   const queueRef = useRef([]); // Referenzen halten (Chrome-GC-Bug)
   const tokenRef = useRef(0);
+  const audioRef = useRef(null);
+  const urlRef = useRef(null);
 
   useEffect(() => {
     if (!synth) return;
@@ -67,15 +83,26 @@ export function useSpeechSynthesis() {
         .getVoices()
         .filter((v) => v.lang?.toLowerCase().startsWith('de') && !NOVELTY.test(v.name))
         .sort((a, b) => rankVoice(b) - rankVoice(a) || a.name.localeCompare(b.name));
-      setVoices(german);
+      setBrowserVoices(german);
     };
     load();
     synth.addEventListener('voiceschanged', load);
     return () => synth.removeEventListener('voiceschanged', load);
   }, []);
 
+  const cloudKey = cloudVoices.join(',');
+  const voices = useMemo(
+    () => [
+      ...cloudVoices.map((id) => ({ voiceURI: `azure:${id}`, name: CLOUD_LABELS[id] ?? id, lang: 'de-CH', cloud: true, id })),
+      ...browserVoices,
+    ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [cloudKey, browserVoices],
+  );
+
+  const supported = Boolean(synth) || cloudVoices.length > 0;
   const voice = voices.find((v) => v.voiceURI === voiceURI) ?? voices[0] ?? null;
-  const hasNaturalVoice = voices.some((v) => NATURAL_HINTS.test(v.name));
+  const hasNaturalVoice = cloudVoices.length > 0 || browserVoices.some((v) => NATURAL_HINTS.test(v.name));
 
   const setVoiceURI = useCallback((uri) => {
     setVoiceURIState(uri);
@@ -86,67 +113,168 @@ export function useSpeechSynthesis() {
     writeStorage(STORAGE_RATE, String(r));
   }, []);
 
+  const getAudio = () => {
+    if (!audioRef.current) {
+      const a = new Audio();
+      a.preload = 'auto';
+      audioRef.current = a;
+    }
+    return audioRef.current;
+  };
+
+  /** Im Klick-Kontext aufrufen: erlaubt spätere Wiedergabe ohne erneute Nutzeraktion (Autoplay-Regeln). */
+  const unlock = useCallback(() => {
+    try {
+      synth?.speak(new SpeechSynthesisUtterance(''));
+    } catch {
+      /* ignorieren */
+    }
+    if (cloudVoices.length) {
+      const a = getAudio();
+      lipSync.connectAudio(a);
+      if (a.paused && !urlRef.current) {
+        a.src = SILENT_WAV;
+        a.play().catch(() => {});
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cloudKey]);
+
+  const releaseUrl = () => {
+    if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+    urlRef.current = null;
+  };
+
   const cancel = useCallback(() => {
     tokenRef.current++;
     queueRef.current = [];
     synth?.cancel();
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.onended = audioRef.current.onerror = null;
+    }
+    releaseUrl();
     lipSync.stop();
     setSpeaking(false);
+    setPreparing(false);
   }, []);
 
-  /** Spricht den Text (nach Normalisierung). Gibt ein Promise zurück, das beim Ende auflöst. */
+  /** Browser-Stimme (SpeechSynthesis), satzweise. */
+  const speakBrowser = (text, bVoice, token, resolve, onStart) => {
+    if (!synth) return resolve(false);
+    synth.cancel();
+    const chunks = splitSentences(text);
+    let started = false;
+    const finish = (completed) => {
+      if (token !== tokenRef.current) return resolve(false);
+      queueRef.current = [];
+      lipSync.stop();
+      setSpeaking(false);
+      resolve(completed);
+    };
+    queueRef.current = chunks.map((chunk, i) => {
+      const u = new SpeechSynthesisUtterance(chunk);
+      u.lang = bVoice?.lang || 'de-CH';
+      if (bVoice) u.voice = bVoice;
+      u.rate = rate;
+      u.pitch = 1;
+      u.onstart = () => {
+        if (token !== tokenRef.current) return;
+        if (!started) {
+          started = true;
+          lipSync.start(rate);
+          setSpeaking(true);
+          onStart?.();
+        }
+      };
+      u.onboundary = (e) => {
+        if (token !== tokenRef.current || e.name === 'sentence') return;
+        const len = e.charLength || (chunk.slice(e.charIndex).match(/^[\p{L}\d-]+/u)?.[0].length ?? 0);
+        lipSync.word(chunk.substr(e.charIndex, len));
+      };
+      u.onend = () => i === chunks.length - 1 && finish(true);
+      u.onerror = (e) => {
+        if (e.error !== 'interrupted' && e.error !== 'canceled') console.warn('TTS-Fehler:', e.error);
+        finish(false);
+      };
+      return u;
+    });
+    queueRef.current.forEach((u) => synth.speak(u));
+    if (synth.paused) synth.resume(); // Chrome hängt gelegentlich im "paused"-Zustand
+  };
+
+  /** Spricht den Text (nach Normalisierung). Promise löst beim Ende auf (true = vollständig gesprochen). */
   const speak = useCallback(
     (text, { onStart } = {}) =>
       new Promise((resolve) => {
-        if (!synth || !text) return resolve(false);
-        synth.cancel();
-        const token = ++tokenRef.current;
-        const chunks = splitSentences(normalizeForSpeech(text));
-        let started = false;
+        if (!text) return resolve(false);
+        cancel();
+        const token = tokenRef.current;
+        const spoken = normalizeForSpeech(text);
+        const fallbackVoice = browserVoices[0] ?? null;
 
-        const finish = (completed) => {
-          if (token !== tokenRef.current) return resolve(false);
-          queueRef.current = [];
-          lipSync.stop();
-          setSpeaking(false);
-          resolve(completed);
-        };
+        if (!voice?.cloud) return speakBrowser(spoken, voice, token, resolve, onStart);
 
-        queueRef.current = chunks.map((chunk, i) => {
-          const u = new SpeechSynthesisUtterance(chunk);
-          u.lang = voice?.lang || 'de-CH';
-          if (voice) u.voice = voice;
-          u.rate = rate;
-          u.pitch = 1;
-          u.onstart = () => {
-            if (token !== tokenRef.current) return;
-            if (!started) {
-              started = true;
-              lipSync.start(rate);
+        // Neuronale Cloud-Stimme
+        setPreparing(true);
+        api
+          .tts(spoken, voice.id, rate)
+          .then((blob) => {
+            if (token !== tokenRef.current) return resolve(false);
+            const a = getAudio();
+            lipSync.connectAudio(a);
+            releaseUrl();
+            urlRef.current = URL.createObjectURL(blob instanceof Blob ? blob : new Blob([blob], { type: 'audio/mpeg' }));
+            a.src = urlRef.current;
+            const finish = (completed) => {
+              if (token !== tokenRef.current) return resolve(false);
+              a.onended = a.onerror = null;
+              releaseUrl();
+              lipSync.stop();
+              setSpeaking(false);
+              resolve(completed);
+            };
+            a.onended = () => finish(true);
+            a.onerror = () => finish(false);
+            return a.play().then(() => {
+              if (token !== tokenRef.current) return;
+              setPreparing(false);
+              lipSync.start(rate, { audio: true });
               setSpeaking(true);
               onStart?.();
-            }
-          };
-          u.onboundary = (e) => {
-            if (token !== tokenRef.current || e.name === 'sentence') return;
-            const len = e.charLength || (chunk.slice(e.charIndex).match(/^[\p{L}\d-]+/u)?.[0].length ?? 0);
-            lipSync.word(chunk.substr(e.charIndex, len));
-          };
-          u.onend = () => i === chunks.length - 1 && finish(true);
-          u.onerror = (e) => {
-            if (e.error !== 'interrupted' && e.error !== 'canceled') console.warn('TTS-Fehler:', e.error);
-            finish(false);
-          };
-          return u;
-        });
-        queueRef.current.forEach((u) => synth.speak(u));
-        // Chrome: gelegentlich hängt die Engine im "paused"-Zustand
-        if (synth.paused) synth.resume();
+            });
+          })
+          .catch((err) => {
+            if (token !== tokenRef.current) return resolve(false);
+            console.warn('Cloud-Stimme nicht verfügbar, nutze Browser-Stimme:', err?.message ?? err);
+            setPreparing(false);
+            speakBrowser(spoken, fallbackVoice, token, resolve, onStart);
+          });
       }),
-    [voice, rate],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [voice, rate, browserVoices, cancel],
   );
 
-  useEffect(() => () => synth?.cancel(), []);
+  useEffect(
+    () => () => {
+      synth?.cancel();
+      audioRef.current?.pause();
+    },
+    [],
+  );
 
-  return { supported, voices, voice, hasNaturalVoice, setVoiceURI, rate, setRate, speak, cancel, speaking };
+  return {
+    supported,
+    voices,
+    voice,
+    hasNaturalVoice,
+    setVoiceURI,
+    rate,
+    setRate,
+    speak,
+    cancel,
+    unlock,
+    speaking,
+    preparing,
+  };
 }

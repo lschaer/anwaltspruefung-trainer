@@ -17,6 +17,9 @@ import {
 const MODEL = Deno.env.get('ANTHROPIC_MODEL') || 'claude-opus-5-5';
 const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
 const MAX_TEXT_NOTES = 400_000; // Zeichen
+const MAX_TTS_CHARS = 3000;
+// Erlaubte Azure-Stimmen (Schweizer Hochdeutsch)
+const AZURE_VOICES = ['de-CH-JanNeural', 'de-CH-LeniNeural'];
 const ALLOWED_ORIGINS = (Deno.env.get('ALLOWED_ORIGINS') ||
   'https://study.luciusschaerer.space,http://localhost:5173,http://127.0.0.1:5173')
   .split(',')
@@ -141,6 +144,35 @@ function buildNotesBlock(notes: any) {
   return { type: 'document', title, source: { type: 'text', media_type: 'text/plain', data: text } };
 }
 
+const escapeXml = (t: string) =>
+  t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+
+/** Text per Azure Speech (neuronale Stimme) in MP3 umwandeln. */
+async function synthesize(text: string, voice: string, rate: number): Promise<ArrayBuffer> {
+  const key = Deno.env.get('AZURE_SPEECH_KEY');
+  const region = Deno.env.get('AZURE_SPEECH_REGION');
+  if (!key || !region) throw new ExamError('Cloud-Stimme ist nicht eingerichtet (AZURE_SPEECH_KEY / AZURE_SPEECH_REGION fehlen).', 503);
+  const v = AZURE_VOICES.includes(voice) ? voice : AZURE_VOICES[0];
+  const pct = Math.round((Math.min(1.5, Math.max(0.5, rate || 1)) - 1) * 100);
+  const ssml =
+    `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="de-CH">` +
+    `<voice name="${v}"><prosody rate="${pct >= 0 ? '+' : ''}${pct}%">${escapeXml(text)}</prosody></voice></speak>`;
+  const res = await fetch(`https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`, {
+    method: 'POST',
+    headers: {
+      'Ocp-Apim-Subscription-Key': key,
+      'Content-Type': 'application/ssml+xml',
+      'X-Microsoft-OutputFormat': 'audio-24khz-96kbitrate-mono-mp3',
+      'User-Agent': 'anwaltspruefung-trainer',
+    },
+    body: ssml,
+  });
+  if (res.status === 401 || res.status === 403) throw new ExamError('Azure-Schlüssel oder -Region ist ungültig.', 502);
+  if (res.status === 429) throw new ExamError('Azure-Sprachkontingent erschöpft oder Rate-Limit erreicht.', 429);
+  if (!res.ok) throw new ExamError(`Fehler der Azure-Sprachausgabe (${res.status}).`, 502);
+  return await res.arrayBuffer();
+}
+
 async function loadSession(db: SupabaseClient, id: unknown) {
   if (typeof id !== 'string') throw new ExamError('Sitzungs-ID fehlt.', 400);
   const { data, error } = await db.from('exam_sessions').select('id, system, messages').eq('id', id).maybeSingle();
@@ -153,7 +185,12 @@ async function loadSession(db: SupabaseClient, id: unknown) {
 async function handle(action: string, body: any, db: SupabaseClient, userId: string) {
   switch (action) {
     case 'health':
-      return { ok: true, model: MODEL, hasKey: Boolean(Deno.env.get('ANTHROPIC_API_KEY')) };
+      return {
+        ok: true,
+        model: MODEL,
+        hasKey: Boolean(Deno.env.get('ANTHROPIC_API_KEY')),
+        cloudVoices: Deno.env.get('AZURE_SPEECH_KEY') && Deno.env.get('AZURE_SPEECH_REGION') ? AZURE_VOICES : [],
+      };
 
     case 'start': {
       const { mode = 'kurzfall', area = 'gemischt', notes } = body;
@@ -268,6 +305,13 @@ Deno.serve(async (req) => {
     if (userError || !userData?.user) throw new ExamError('Sitzung abgelaufen. Bitte melden Sie sich erneut an.', 401);
 
     const body = await req.json().catch(() => ({}));
+    if (body.action === 'tts') {
+      const text = String(body.text ?? '').trim().slice(0, MAX_TTS_CHARS);
+      if (!text) throw new ExamError('Kein Text für die Sprachausgabe.', 400);
+      const audio = await synthesize(text, String(body.voice ?? ''), Number(body.rate) || 1);
+      // application/octet-stream → supabase-js liefert einen Blob
+      return new Response(audio, { headers: { ...cors, 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' } });
+    }
     return json(await handle(String(body.action ?? ''), body, db, userData.user.id));
   } catch (err) {
     const { status, message } = errorResponse(err);

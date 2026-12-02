@@ -1,11 +1,9 @@
-// Lippensynchronisation für SpeechSynthesis.
+// Lippensynchronisation.
 //
-// Die Web Speech API liefert keinen Audio-Stream (daher kein AnalyserNode möglich).
-// Stattdessen: An jeder Wortgrenze (onboundary) werden Silben geschätzt und als
-// Mund-Öffnungsimpulse eingeplant. Stimmen ohne Boundary-Events (z. B. Google-Netzstimmen
-// in Chrome) erhalten eine prozedurale, silbenähnliche Mundbewegung.
-//
-// Für eine künftige Audio-Datei/Stream-Ausgabe kann attachAudio() einen AnalyserNode nutzen.
+// Cloud-Stimme (Azure, <audio>): echte Lautstärke per AnalyserNode (connectAudio + start({ audio: true })).
+// Browser-Stimme (SpeechSynthesis, kein Audio-Stream): An jeder Wortgrenze (onboundary) werden Silben
+// geschätzt und als Mund-Öffnungsimpulse eingeplant; Stimmen ohne Boundary-Events erhalten eine
+// prozedurale, silbenähnliche Mundbewegung.
 
 const SYLLABLE_MS = 165;
 const BOUNDARY_GRACE_MS = 700;
@@ -17,6 +15,9 @@ let boundarySeen = false;
 let pulses = [];
 let analyser = null;
 let analyserBuf = null;
+let audioCtx = null;
+let connectedEl = null;
+let audioMode = false;
 
 function countSyllables(word) {
   const m = word.toLowerCase().match(/[aeiouyäöü]+/g);
@@ -24,8 +25,9 @@ function countSyllables(word) {
 }
 
 export const lipSync = {
-  start(speechRate = 1) {
+  start(speechRate = 1, { audio = false } = {}) {
     speaking = true;
+    audioMode = audio && Boolean(analyser);
     rate = speechRate || 1;
     startedAt = performance.now();
     boundarySeen = false;
@@ -34,6 +36,7 @@ export const lipSync = {
 
   stop() {
     speaking = false;
+    audioMode = false;
     pulses = [];
   },
 
@@ -52,34 +55,37 @@ export const lipSync = {
     // Satzzeichen-Pause: kurzes Schliessen am Wortende entsteht automatisch
   },
 
-  /** Optional: echte Audioquelle (z. B. <audio> eines Server-TTS) per AnalyserNode auswerten. */
-  attachAudio(mediaElement) {
+  /** <audio>-Element einmalig an einen AnalyserNode hängen (im Klick-Kontext aufrufen, wegen Autoplay). */
+  connectAudio(mediaElement) {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return;
-    const ctx = new Ctx();
-    const src = ctx.createMediaElementSource(mediaElement);
-    analyser = ctx.createAnalyser();
-    analyser.fftSize = 512;
-    analyserBuf = new Uint8Array(analyser.fftSize);
-    src.connect(analyser);
-    analyser.connect(ctx.destination);
-  },
-
-  detachAudio() {
-    analyser = null;
-    analyserBuf = null;
+    try {
+      if (!audioCtx) audioCtx = new Ctx();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      if (connectedEl === mediaElement) return;
+      const src = audioCtx.createMediaElementSource(mediaElement);
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 512;
+      analyserBuf = new Uint8Array(analyser.fftSize);
+      src.connect(analyser);
+      analyser.connect(audioCtx.destination);
+      connectedEl = mediaElement;
+    } catch (e) {
+      console.warn('AnalyserNode nicht verfügbar:', e);
+    }
   },
 
   /** Mund-Öffnung 0..1 zum Zeitpunkt now (performance.now()). */
   value(now) {
-    if (analyser) {
+    if (audioMode && analyser) {
+      if (!speaking) return 0;
       analyser.getByteTimeDomainData(analyserBuf);
       let sum = 0;
       for (let i = 0; i < analyserBuf.length; i++) {
         const v = (analyserBuf[i] - 128) / 128;
         sum += v * v;
       }
-      return Math.min(1, Math.sqrt(sum / analyserBuf.length) * 5);
+      return Math.min(1, Math.max(0, Math.sqrt(sum / analyserBuf.length) * 6 - 0.04));
     }
     if (!speaking) return 0;
 

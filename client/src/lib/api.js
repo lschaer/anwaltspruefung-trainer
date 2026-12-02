@@ -31,6 +31,8 @@ export const api = {
   answer: (sessionId, text) => call('answer', { sessionId, text }),
   debrief: (sessionId) => call('debrief', { sessionId }),
   end: (sessionId) => call('end', { sessionId }).catch(() => {}),
+  /** Neuronale Cloud-Stimme (Azure) – liefert MP3 als Blob. */
+  tts: (text, voice, rate) => call('tts', { text, voice, rate }),
 };
 
 /** Datei lesen: .txt/.md als Text, .pdf als Base64. */

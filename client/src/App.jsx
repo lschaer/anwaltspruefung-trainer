@@ -48,7 +48,7 @@ export default function App() {
   const [handsFree, setHandsFree] = useState(() => readFlag('ap.handsFree'));
   const [debrief, setDebrief] = useState({ open: false, loading: false, error: '', data: null });
 
-  const tts = useSpeechSynthesis();
+  const tts = useSpeechSynthesis({ cloudVoices: health?.cloudVoices });
 
   // Refs für asynchrone Callbacks
   const sessionRef = useRef(null);
@@ -125,11 +125,7 @@ export default function App() {
     setStarting(true);
     setError('');
     // Sprachausgabe im Klick-Kontext "entsperren" (Safari/Chrome Autoplay-Regeln)
-    try {
-      window.speechSynthesis?.speak(new SpeechSynthesisUtterance(''));
-    } catch {
-      /* ignorieren */
-    }
+    tts.unlock();
     try {
       const { sessionId: id, reply } = await api.start({
         mode: m,
@@ -191,6 +187,7 @@ export default function App() {
       return;
     }
     tts.cancel(); // Unterbrechen erlaubt
+    tts.unlock();
     pressRef.current = true;
     rec.start('ptt');
   }, [waiting, rec, tts]);
@@ -242,7 +239,7 @@ export default function App() {
     setTyped('');
   };
 
-  const avatarState = waiting || starting ? 'thinking' : tts.speaking ? 'talking' : rec.listening ? 'listening' : 'idle';
+  const avatarState = waiting || starting || tts.preparing ? 'thinking' : tts.speaking ? 'talking' : rec.listening ? 'listening' : 'idle';
 
   const allCitations = useMemo(
     () => [...new Set(entries.flatMap((e) => e.citations ?? []))],
@@ -307,11 +304,15 @@ export default function App() {
                 </select>
                 <button
                   type="button"
-                  onClick={() => (tts.speaking ? tts.cancel() : tts.speak(VOICE_TEST))}
+                  onClick={() => {
+                    if (tts.speaking || tts.preparing) return tts.cancel();
+                    tts.unlock();
+                    tts.speak(VOICE_TEST);
+                  }}
                   className="rounded-lg border border-stone-300 px-2 py-1.5 text-sm hover:bg-stone-100 dark:border-stone-700 dark:hover:bg-stone-800"
                   title="Stimme probehören"
                 >
-                  {tts.speaking && phase !== 'exam' ? '■' : '▶︎'} Test
+                  {(tts.speaking || tts.preparing) && phase !== 'exam' ? '■' : '▶︎'} Test
                 </button>
               </div>
             )}
@@ -380,7 +381,7 @@ export default function App() {
       ) : phase === 'setup' ? (
         <main className="flex flex-1 flex-col items-center">
           <div className="mt-6 w-48 sm:w-56">
-            <Avatar state={starting ? 'thinking' : tts.speaking ? 'talking' : 'idle'} expression="neutral" />
+            <Avatar state={starting || tts.preparing ? 'thinking' : tts.speaking ? 'talking' : 'idle'} expression="neutral" />
           </div>
           <SetupScreen onStart={startExam} busy={starting} health={health} />
           {tts.supported && tts.voices.length > 0 && !tts.hasNaturalVoice && (
@@ -414,7 +415,11 @@ export default function App() {
                 {lastExaminer ? (
                   <button
                     type="button"
-                    onClick={() => (tts.speaking ? tts.cancel() : tts.speak(lastExaminer.text))}
+                    onClick={() => {
+                      if (tts.speaking || tts.preparing) return tts.cancel();
+                      tts.unlock();
+                      tts.speak(lastExaminer.text);
+                    }}
                     disabled={waiting}
                     className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-stone-600 shadow-sm ring-1 ring-stone-200 transition hover:text-stone-900 hover:ring-stone-300 disabled:opacity-40 dark:bg-stone-800 dark:text-stone-300 dark:ring-stone-700 dark:hover:text-white"
                     title={tts.speaking ? 'Sprachausgabe stoppen' : 'Letzte Frage wiederholen'}
