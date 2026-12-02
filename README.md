@@ -45,6 +45,7 @@ eintippen). Beim ersten «Sprechen» fragt der Browser nach dem Mikrofonzugriff.
 | Supabase-Secret | `ANTHROPIC_API_KEY` | Ihr API-Schlüssel (https://platform.claude.com/settings/keys) |
 | Supabase-Secret | `ANTHROPIC_MODEL` | optional, Standard `claude-opus-5-5` |
 | Supabase-Secret | `ALLOWED_ORIGINS` | optional, erlaubte Web-Origins (CORS) |
+| Supabase-Secret | `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION` | optional: neuronale Schweizer Stimmen «Jan» und «Leni» (Azure Speech). Ohne diese Werte werden die Browser-Stimmen genutzt. |
 | GitHub-Variable / `client/.env.local` | `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` | öffentliche Supabase-Zugangsdaten |
 
 **Zugang nur per Einladung:** Öffentliche Registrierung ist deaktiviert (`enable_signup: false`).
