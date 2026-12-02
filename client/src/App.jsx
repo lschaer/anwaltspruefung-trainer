@@ -5,6 +5,7 @@ import Transcript from './components/Transcript.jsx';
 import ReferenceCard from './components/ReferenceCard.jsx';
 import DebriefModal from './components/DebriefModal.jsx';
 import AuthScreen from './components/AuthScreen.jsx';
+import UserMenu from './components/UserMenu.jsx';
 import { TalkButton, IconReplay, IconStop, IconSend } from './components/Controls.jsx';
 import { api } from './lib/api.js';
 import { supabase, supabaseConfigured, needsPasswordFromLink } from './lib/supabase.js';
@@ -339,17 +340,8 @@ export default function App() {
             )}
 
             {authSession && !recovery && (
-              <div className="flex items-center gap-2 border-l border-stone-200 pl-3 dark:border-stone-700">
-                <span className="hidden max-w-[160px] truncate text-xs text-stone-500 md:inline" title={authSession.user.email}>
-                  {authSession.user.email}
-                </span>
-                <button
-                  type="button"
-                  onClick={signOut}
-                  className="rounded-lg px-2 py-1.5 text-sm text-stone-600 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800"
-                >
-                  Abmelden
-                </button>
+              <div className="border-l border-stone-200 pl-3 dark:border-stone-700">
+                <UserMenu user={authSession.user} onSignOut={signOut} />
               </div>
             )}
           </div>
