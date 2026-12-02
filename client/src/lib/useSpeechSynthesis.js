@@ -4,7 +4,9 @@ import { lipSync } from './lipSync.js';
 
 const STORAGE_VOICE = 'ap.voiceURI';
 const STORAGE_RATE = 'ap.rate';
-const NATURAL_HINTS = /(natural|neural|premium|enhanced|online|google|siri)/i;
+const NATURAL_HINTS = /(natural|neural|premium|enhanced|erweitert|online|google|siri)/i;
+// Spass- und Roboterstimmen (macOS Eloquence & Effekte) – klingen unnatürlich
+const NOVELTY = /\b(eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox)\b/i;
 
 const synth = typeof window !== 'undefined' ? window.speechSynthesis : undefined;
 
@@ -29,7 +31,7 @@ function rankVoice(v) {
   if (lang === 'de-ch') score += 40;
   else if (lang === 'de-de') score += 30;
   else if (lang.startsWith('de')) score += 20;
-  if (NATURAL_HINTS.test(v.name)) score += 15;
+  if (NATURAL_HINTS.test(v.name)) score += 50; // Qualität vor Dialekt
   if (v.localService) score += 2; // lokale Stimmen liefern Wortgrenzen für Lippensync
   return score;
 }
@@ -63,7 +65,7 @@ export function useSpeechSynthesis() {
     const load = () => {
       const german = synth
         .getVoices()
-        .filter((v) => v.lang?.toLowerCase().startsWith('de'))
+        .filter((v) => v.lang?.toLowerCase().startsWith('de') && !NOVELTY.test(v.name))
         .sort((a, b) => rankVoice(b) - rankVoice(a) || a.name.localeCompare(b.name));
       setVoices(german);
     };
@@ -73,6 +75,7 @@ export function useSpeechSynthesis() {
   }, []);
 
   const voice = voices.find((v) => v.voiceURI === voiceURI) ?? voices[0] ?? null;
+  const hasNaturalVoice = voices.some((v) => NATURAL_HINTS.test(v.name));
 
   const setVoiceURI = useCallback((uri) => {
     setVoiceURIState(uri);
@@ -145,5 +148,5 @@ export function useSpeechSynthesis() {
 
   useEffect(() => () => synth?.cancel(), []);
 
-  return { supported, voices, voice, setVoiceURI, rate, setRate, speak, cancel, speaking };
+  return { supported, voices, voice, hasNaturalVoice, setVoiceURI, rate, setRate, speak, cancel, speaking };
 }
