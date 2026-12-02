@@ -199,7 +199,7 @@ export default function Avatar({ state = 'idle', expression = 'neutral' }) {
         </g>
       </svg>
 
-      <div className="mt-3 flex items-center gap-2 text-sm font-medium text-slate-600 dark:text-slate-300" aria-live="polite">
+      <div className="mt-3 flex items-center gap-2 text-sm font-medium text-stone-600 dark:text-stone-300" aria-live="polite">
         <span className={`status-dot status-${state}`} />
         {STATUS[state]}
       </div>

@@ -57,7 +57,7 @@ export default function SetupScreen({ onStart, busy, health }) {
     <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:py-12">
       <div className="mb-8 text-center">
         <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">Prüfungsmodus wählen</h2>
-        <p className="mt-2 text-slate-600 dark:text-slate-400">
+        <p className="mt-2 text-stone-600 dark:text-stone-400">
           Simulation der mündlichen Anwaltsprüfung – auf Deutsch, per Stimme oder Tastatur.
         </p>
       </div>
@@ -79,21 +79,21 @@ export default function SetupScreen({ onStart, busy, health }) {
             onClick={() => setMode(m.id)}
             className={`rounded-2xl border-2 p-5 text-left transition ${
               mode === m.id
-                ? 'border-swiss bg-white shadow-lg dark:bg-slate-900'
-                : 'border-transparent bg-white/70 hover:border-slate-300 dark:bg-slate-900/60 dark:hover:border-slate-700'
+                ? 'border-accent bg-white shadow-lg dark:bg-stone-900'
+                : 'border-transparent bg-white/70 hover:border-stone-300 dark:bg-stone-900/60 dark:hover:border-stone-700'
             }`}
           >
             <div className="text-3xl" aria-hidden>
               {m.icon}
             </div>
             <div className="mt-3 font-semibold">{m.title}</div>
-            <div className="text-xs font-medium uppercase tracking-wide text-swiss">{m.subtitle}</div>
-            <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{m.text}</p>
+            <div className="text-xs font-medium uppercase tracking-wide text-accent">{m.subtitle}</div>
+            <p className="mt-2 text-sm text-stone-600 dark:text-stone-400">{m.text}</p>
           </button>
         ))}
       </div>
 
-      <div className="mt-6 rounded-2xl bg-white p-5 shadow-sm dark:bg-slate-900">
+      <div className="mt-6 rounded-2xl bg-white p-5 shadow-sm dark:bg-stone-900">
         {mode === 'notizen' ? (
           <div>
             <label className="text-sm font-semibold">Lernunterlagen hochladen</label>
@@ -104,11 +104,11 @@ export default function SetupScreen({ onStart, busy, health }) {
                 e.preventDefault();
                 handleFile(e.dataTransfer.files?.[0]);
               }}
-              className="mt-2 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 px-4 py-8 text-center text-sm text-slate-600 hover:border-swiss dark:border-slate-700 dark:text-slate-400"
+              className="mt-2 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-stone-300 px-4 py-8 text-center text-sm text-stone-600 hover:border-accent dark:border-stone-700 dark:text-stone-400"
             >
               {notes ? (
                 <>
-                  <span className="font-medium text-slate-900 dark:text-slate-100">📄 {notes.name}</span>
+                  <span className="font-medium text-stone-900 dark:text-stone-100">📄 {notes.name}</span>
                   <span className="mt-1 text-xs">
                     {(notes.size / 1024).toFixed(0)} KB · {notes.type === 'pdf' ? 'PDF' : 'Text'} – klicken zum Ersetzen
                   </span>
@@ -138,7 +138,7 @@ export default function SetupScreen({ onStart, busy, health }) {
               id="area"
               value={area}
               onChange={(e) => setArea(e.target.value)}
-              className="mt-2 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-800"
+              className="mt-2 block w-full rounded-lg border border-stone-300 bg-white px-3 py-2 dark:border-stone-700 dark:bg-stone-800"
             >
               {AREAS.map(([v, l]) => (
                 <option key={v} value={v}>
@@ -155,11 +155,11 @@ export default function SetupScreen({ onStart, busy, health }) {
           type="button"
           disabled={!canStart}
           onClick={() => onStart({ mode, area, notes: mode === 'notizen' ? notes : null })}
-          className="rounded-full bg-swiss px-8 py-3 text-lg font-semibold text-white shadow-lg transition hover:bg-swiss-dark disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded-full bg-accent px-8 py-3 text-lg font-semibold text-white shadow-lg transition hover:bg-accent-dark disabled:cursor-not-allowed disabled:opacity-50"
         >
           {busy ? 'Prüfung wird vorbereitet …' : 'Prüfung starten'}
         </button>
-        <p className="max-w-xl text-center text-xs text-slate-500">
+        <p className="max-w-xl text-center text-xs text-stone-500">
           Hinweis: KI-generierte Inhalte können Fehler enthalten. Normen und BGE-Fundstellen bitte stets im
           Gesetz bzw. auf bger.ch überprüfen.
         </p>

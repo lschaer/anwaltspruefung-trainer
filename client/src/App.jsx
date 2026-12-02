@@ -252,19 +252,19 @@ export default function App() {
   return (
     <div className="flex min-h-screen flex-col">
       {/* Kopfzeile */}
-      <header className="sticky top-0 z-40 bg-slate-100/75 backdrop-blur-md dark:bg-slate-950/75">
+      <header className="sticky top-0 z-40 bg-sand/75 backdrop-blur-md dark:bg-stone-950/75">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4">
           <div className="flex items-center gap-3">
             <svg viewBox="0 0 32 32" className="h-6 w-6 shrink-0" aria-hidden>
-              <circle cx="16" cy="16" r="16" fill="#d52b1e" />
-              <path d="M14 8.5h4v5.5h5.5v4H18v5.5h-4V18H8.5v-4H14z" fill="#fff" />
+              <circle cx="16" cy="16" r="16" fill="#166534" />
+              <text x="16" y="22" textAnchor="middle" fill="#fff" fontSize="18" fontWeight="700" fontFamily="Inter, system-ui, sans-serif">§</text>
             </svg>
             <h1 className="text-[15px] font-semibold tracking-tight">
               Anwaltsprüfung
-              <span className="font-normal text-slate-400 dark:text-slate-500"> / mündlich</span>
+              <span className="font-normal text-stone-400 dark:text-stone-500"> / mündlich</span>
             </h1>
             {phase === 'exam' && authSession && (
-              <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-medium text-slate-600 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-800">
+              <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-medium text-stone-600 ring-1 ring-stone-200 dark:bg-stone-900 dark:text-stone-300 dark:ring-stone-800">
                 {MODE_LABEL[mode]}
               </span>
             )}
@@ -280,7 +280,7 @@ export default function App() {
                   id="voice"
                   value={tts.voice?.voiceURI ?? ''}
                   onChange={(e) => tts.setVoiceURI(e.target.value)}
-                  className="max-w-[190px] rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800"
+                  className="max-w-[190px] rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-sm dark:border-stone-700 dark:bg-stone-800"
                   title="Deutsche Systemstimme wählen"
                 >
                   {tts.voices.length === 0 && <option value="">Keine deutsche Stimme gefunden</option>}
@@ -293,7 +293,7 @@ export default function App() {
                 <select
                   value={tts.rate}
                   onChange={(e) => tts.setRate(Number(e.target.value))}
-                  className="rounded-lg border border-slate-300 bg-white px-1.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800"
+                  className="rounded-lg border border-stone-300 bg-white px-1.5 py-1.5 text-sm dark:border-stone-700 dark:bg-stone-800"
                   title="Sprechtempo"
                   aria-label="Sprechtempo"
                 >
@@ -306,7 +306,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => (tts.speaking ? tts.cancel() : tts.speak(VOICE_TEST))}
-                  className="rounded-lg border border-slate-300 px-2 py-1.5 text-sm hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+                  className="rounded-lg border border-stone-300 px-2 py-1.5 text-sm hover:bg-stone-100 dark:border-stone-700 dark:hover:bg-stone-800"
                   title="Stimme probehören"
                 >
                   {tts.speaking && phase !== 'exam' ? '■' : '▶︎'} Test
@@ -316,11 +316,11 @@ export default function App() {
 
             {phase === 'exam' && (
               <>
-                <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-slate-100 dark:hover:bg-slate-800">
+                <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-stone-100 dark:hover:bg-stone-800">
                   <span className="relative inline-flex">
                     <input type="checkbox" className="peer sr-only" checked={handsFree} onChange={toggleHandsFree} disabled={!rec.supported} />
-                    <span className="h-5 w-9 rounded-full bg-slate-300 transition peer-checked:bg-green-500 dark:bg-slate-700" />
-                    <span className="absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white shadow transition peer-checked:translate-x-4" />
+                    <span className="h-5 w-9 rounded-full bg-stone-300 transition peer-checked:bg-accent dark:bg-stone-700" />
+                    <span className="absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white shadow transition peer-checked:transtone-x-4" />
                   </span>
                   Freisprechmodus
                 </label>
@@ -328,7 +328,7 @@ export default function App() {
                   type="button"
                   onClick={runDebrief}
                   disabled={waiting}
-                  className="rounded-full bg-slate-900 px-4 py-1.5 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-50 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200"
+                  className="rounded-full bg-stone-900 px-4 py-1.5 text-sm font-semibold text-white hover:bg-stone-700 disabled:opacity-50 dark:bg-white dark:text-stone-900 dark:hover:bg-stone-200"
                 >
                   Prüfung beenden &amp; Auswertung
                 </button>
@@ -336,14 +336,14 @@ export default function App() {
             )}
 
             {authSession && !recovery && (
-              <div className="flex items-center gap-2 border-l border-slate-200 pl-3 dark:border-slate-700">
-                <span className="hidden max-w-[160px] truncate text-xs text-slate-500 md:inline" title={authSession.user.email}>
+              <div className="flex items-center gap-2 border-l border-stone-200 pl-3 dark:border-stone-700">
+                <span className="hidden max-w-[160px] truncate text-xs text-stone-500 md:inline" title={authSession.user.email}>
                   {authSession.user.email}
                 </span>
                 <button
                   type="button"
                   onClick={signOut}
-                  className="rounded-lg px-2 py-1.5 text-sm text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                  className="rounded-lg px-2 py-1.5 text-sm text-stone-600 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800"
                 >
                   Abmelden
                 </button>
@@ -358,19 +358,19 @@ export default function App() {
           <div className="flex-1 rounded-lg border border-red-300 bg-red-50 px-4 py-2.5 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/50 dark:text-red-200" role="alert">
             {shownError}
           </div>
-          <button type="button" onClick={() => setError('')} className="py-2 text-sm text-slate-500" aria-label="Meldung schliessen">
+          <button type="button" onClick={() => setError('')} className="py-2 text-sm text-stone-500" aria-label="Meldung schliessen">
             ✕
           </button>
         </div>
       )}
 
       {!supabaseConfigured ? (
-        <main className="mx-auto max-w-lg flex-1 px-4 py-16 text-center text-sm text-slate-600 dark:text-slate-400">
+        <main className="mx-auto max-w-lg flex-1 px-4 py-16 text-center text-sm text-stone-600 dark:text-stone-400">
           <strong>Supabase ist nicht konfiguriert.</strong> Bitte <code>VITE_SUPABASE_URL</code> und{' '}
           <code>VITE_SUPABASE_PUBLISHABLE_KEY</code> in <code>client/.env.local</code> setzen (siehe README).
         </main>
       ) : authSession === undefined ? (
-        <main className="flex flex-1 items-center justify-center text-sm text-slate-500">Lädt …</main>
+        <main className="flex flex-1 items-center justify-center text-sm text-stone-500">Lädt …</main>
       ) : !authSession || recovery ? (
         <main className="flex flex-1 flex-col items-center">
           <AuthScreen setPassword={recovery && Boolean(authSession)} onPasswordSet={() => setRecovery(false)} />
@@ -385,7 +385,7 @@ export default function App() {
       ) : (
         <main className="mx-auto grid w-full max-w-7xl flex-1 gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_420px]">
           {/* Avatar & Bedienung */}
-          <section className="flex flex-col items-center justify-between rounded-3xl bg-gradient-to-b from-white to-slate-50 p-6 shadow-sm dark:from-slate-900 dark:to-slate-900/60">
+          <section className="flex flex-col items-center justify-between rounded-3xl bg-gradient-to-b from-white to-stone-50 p-6 shadow-sm dark:from-stone-900 dark:to-stone-900/60">
             <div className="flex w-full flex-1 items-center justify-center">
               <div className="w-full max-w-[340px]">
                 <Avatar state={avatarState} expression={expression} />
@@ -406,7 +406,7 @@ export default function App() {
                     type="button"
                     onClick={() => (tts.speaking ? tts.cancel() : tts.speak(lastExaminer.text))}
                     disabled={waiting}
-                    className="h-12 w-12 rounded-full border border-slate-300 text-lg hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:hover:bg-slate-800"
+                    className="h-12 w-12 rounded-full border border-stone-300 text-lg hover:bg-stone-100 disabled:opacity-40 dark:border-stone-700 dark:hover:bg-stone-800"
                     title={tts.speaking ? 'Sprachausgabe stoppen' : 'Letzte Frage wiederholen'}
                     aria-label={tts.speaking ? 'Sprachausgabe stoppen' : 'Letzte Frage wiederholen'}
                   >
@@ -424,7 +424,7 @@ export default function App() {
                   onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
                   disabled={!rec.supported || waiting}
                   className={`flex h-20 w-20 touch-none flex-col items-center justify-center rounded-full text-white shadow-lg transition select-none disabled:opacity-40 ${
-                    rec.listening ? 'scale-110 bg-green-600 ring-8 ring-green-500/25' : 'bg-swiss hover:bg-swiss-dark'
+                    rec.listening ? 'scale-110 bg-teal-600 ring-8 ring-teal-500/25' : 'bg-accent hover:bg-accent-dark'
                   }`}
                   aria-label="Sprechen (gedrückt halten oder Leertaste)"
                 >
@@ -435,13 +435,13 @@ export default function App() {
                 </button>
                 <div className="w-12" />
               </div>
-              <p className="text-center text-xs text-slate-500">
+              <p className="text-center text-xs text-stone-500">
                 {rec.listening
                   ? handsFree && !pressRef.current
                     ? 'Freisprechmodus: Ihre Antwort wird nach einer kurzen Pause automatisch gesendet.'
                     : 'Loslassen zum Senden.'
                   : 'Taste gedrückt halten oder Leertaste halten, um zu antworten.'}
-                {rec.listening && <span className="ml-1 text-slate-400">({rec.lang})</span>}
+                {rec.listening && <span className="ml-1 text-stone-400">({rec.lang})</span>}
               </p>
 
               <form onSubmit={submitTyped} className="flex w-full gap-2">
@@ -449,13 +449,13 @@ export default function App() {
                   value={typed}
                   onChange={(e) => setTyped(e.target.value)}
                   placeholder="… oder Antwort eintippen"
-                  className="min-w-0 flex-1 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm focus:border-swiss focus:outline-none dark:border-slate-700 dark:bg-slate-800"
+                  className="min-w-0 flex-1 rounded-full border border-stone-300 bg-white px-4 py-2 text-sm focus:border-accent focus:outline-none dark:border-stone-700 dark:bg-stone-800"
                   aria-label="Antwort eintippen"
                 />
                 <button
                   type="submit"
                   disabled={!typed.trim() || waiting}
-                  className="rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40 dark:bg-white dark:text-slate-900"
+                  className="rounded-full bg-stone-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40 dark:bg-white dark:text-stone-900"
                 >
                   Senden
                 </button>
@@ -464,11 +464,11 @@ export default function App() {
           </section>
 
           {/* Seitenleiste: Prüfungsprotokoll */}
-          <aside className="flex max-h-[calc(100vh-6rem)] min-h-[420px] flex-col overflow-hidden rounded-3xl bg-slate-50 shadow-sm lg:sticky lg:top-20 dark:bg-slate-900">
+          <aside className="flex max-h-[calc(100vh-6rem)] min-h-[420px] flex-col overflow-hidden rounded-3xl bg-stone-50 shadow-sm lg:sticky lg:top-20 dark:bg-stone-900">
             <ReferenceCard notes={latest?.legalNotes} citations={latest?.citations} allCitations={allCitations} />
-            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2.5 dark:border-slate-800">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">Prüfungsprotokoll</h2>
-              <span className="text-xs text-slate-500">{entries.length} Beiträge</span>
+            <div className="flex items-center justify-between border-b border-stone-200 px-4 py-2.5 dark:border-stone-800">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-stone-600 dark:text-stone-400">Prüfungsprotokoll</h2>
+              <span className="text-xs text-stone-500">{entries.length} Beiträge</span>
             </div>
             <div className="flex-1 overflow-y-auto">
               <Transcript entries={entries} interim={rec.interim} thinking={waiting} />

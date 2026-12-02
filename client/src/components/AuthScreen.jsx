@@ -10,7 +10,7 @@ const translate = (msg = '') => {
 };
 
 const input =
-  'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-swiss focus:outline-none dark:border-slate-700 dark:bg-slate-800';
+  'w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm focus:border-accent focus:outline-none dark:border-stone-700 dark:bg-stone-800';
 
 /**
  * Schlichte Anmeldung (E-Mail + Passwort). Konten werden per Einladung angelegt;
@@ -41,7 +41,7 @@ export default function AuthScreen({ setPassword = false, onPasswordSet }) {
 
   return (
     <div className="mx-auto w-full max-w-sm px-4 py-16">
-      <form onSubmit={submit} className="space-y-3 rounded-2xl bg-white p-6 shadow-sm dark:bg-slate-900">
+      <form onSubmit={submit} className="space-y-3 rounded-2xl bg-white p-6 shadow-sm dark:bg-stone-900">
         <h2 className="mb-2 text-xl font-bold">{setPassword ? 'Passwort festlegen' : 'Anmelden'}</h2>
         {error && (
           <div className="rounded-lg bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-200" role="alert">
@@ -69,7 +69,7 @@ export default function AuthScreen({ setPassword = false, onPasswordSet }) {
         <button
           type="submit"
           disabled={busy}
-          className="w-full rounded-full bg-swiss py-2.5 text-sm font-semibold text-white hover:bg-swiss-dark disabled:opacity-50"
+          className="w-full rounded-full bg-accent py-2.5 text-sm font-semibold text-white hover:bg-accent-dark disabled:opacity-50"
         >
           {busy ? 'Bitte warten …' : setPassword ? 'Speichern' : 'Anmelden'}
         </button>

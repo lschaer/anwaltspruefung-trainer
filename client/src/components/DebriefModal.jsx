@@ -1,10 +1,10 @@
 function Section({ title, icon, children, tone = 'slate' }) {
   const tones = {
-    green: 'border-green-500',
-    red: 'border-swiss',
+    green: 'border-accent',
+    red: 'border-rose-400',
     amber: 'border-amber-500',
-    blue: 'border-blue-500',
-    slate: 'border-slate-400',
+    blue: 'border-sky-600',
+    slate: 'border-stone-400',
   };
   return (
     <section className={`border-l-4 ${tones[tone]} pl-4`}>
@@ -17,18 +17,18 @@ function Section({ title, icon, children, tone = 'slate' }) {
   );
 }
 
-const Empty = () => <p className="text-sm text-slate-500">Keine Punkte.</p>;
+const Empty = () => <p className="text-sm text-stone-500">Keine Punkte.</p>;
 
 export default function DebriefModal({ loading, error, debrief, onClose, onRestart, onRetry }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-sm sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-labelledby="debrief-title">
-      <div className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl dark:bg-slate-900">
-        <header className="flex items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-slate-800">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-stone-950/60 p-0 backdrop-blur-sm sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-labelledby="debrief-title">
+      <div className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl dark:bg-stone-900">
+        <header className="flex items-center justify-between border-b border-stone-200 px-6 py-4 dark:border-stone-800">
           <h2 id="debrief-title" className="text-lg font-bold">
             Prüfungs-Feedback (Auswertung)
           </h2>
           {!loading && (
-            <button type="button" onClick={onClose} className="rounded-full p-1 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Schliessen">
+            <button type="button" onClick={onClose} className="rounded-full p-1 text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800" aria-label="Schliessen">
               ✕
             </button>
           )}
@@ -36,8 +36,8 @@ export default function DebriefModal({ loading, error, debrief, onClose, onResta
 
         <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5">
           {loading && (
-            <div className="flex flex-col items-center gap-3 py-16 text-slate-600 dark:text-slate-400">
-              <div className="h-8 w-8 animate-spin rounded-full border-4 border-slate-300 border-t-swiss" />
+            <div className="flex flex-col items-center gap-3 py-16 text-stone-600 dark:text-stone-400">
+              <div className="h-8 w-8 animate-spin rounded-full border-4 border-stone-300 border-t-accent" />
               Die Prüfungsexpertin wertet Ihre Prüfung aus …
             </div>
           )}
@@ -51,11 +51,11 @@ export default function DebriefModal({ loading, error, debrief, onClose, onResta
           )}
           {debrief && (
             <>
-              <div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-800">
-                <div className="text-xs font-bold uppercase tracking-wider text-slate-500">Gesamteinschätzung</div>
+              <div className="rounded-xl bg-stone-50 p-4 dark:bg-stone-800">
+                <div className="text-xs font-bold uppercase tracking-wider text-stone-500">Gesamteinschätzung</div>
                 <p className="mt-1 leading-relaxed">{debrief.gesamteinschaetzung}</p>
                 {debrief.notenschaetzung && (
-                  <span className="mt-3 inline-block rounded-full bg-slate-900 px-3 py-1 text-xs font-semibold text-white dark:bg-white dark:text-slate-900">
+                  <span className="mt-3 inline-block rounded-full bg-stone-900 px-3 py-1 text-xs font-semibold text-white dark:bg-white dark:text-stone-900">
                     Tendenz: {debrief.notenschaetzung}
                   </span>
                 )}
@@ -90,7 +90,7 @@ export default function DebriefModal({ loading, error, debrief, onClose, onResta
                       <li key={i}>
                         <span className="line-through decoration-red-500">{t.verwendet}</span> →{' '}
                         <strong>{t.korrekt}</strong>
-                        <span className="block text-slate-600 dark:text-slate-400">{t.erklaerung}</span>
+                        <span className="block text-stone-600 dark:text-stone-400">{t.erklaerung}</span>
                       </li>
                     ))}
                   </ul>
@@ -115,11 +115,11 @@ export default function DebriefModal({ loading, error, debrief, onClose, onResta
         </div>
 
         {!loading && (
-          <footer className="flex justify-end gap-3 border-t border-slate-200 px-6 py-4 dark:border-slate-800">
-            <button type="button" onClick={onClose} className="rounded-full px-4 py-2 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800">
+          <footer className="flex justify-end gap-3 border-t border-stone-200 px-6 py-4 dark:border-stone-800">
+            <button type="button" onClick={onClose} className="rounded-full px-4 py-2 text-sm font-medium hover:bg-stone-100 dark:hover:bg-stone-800">
               Zurück zum Protokoll
             </button>
-            <button type="button" onClick={onRestart} className="rounded-full bg-swiss px-5 py-2 text-sm font-semibold text-white hover:bg-swiss-dark">
+            <button type="button" onClick={onRestart} className="rounded-full bg-accent px-5 py-2 text-sm font-semibold text-white hover:bg-accent-dark">
               Neue Prüfung
             </button>
           </footer>
