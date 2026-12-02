@@ -1,5 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 
+export const COFFEE_URL = 'https://buymeacoffee.com/luciusschaerer';
+
+export const IconCoffee = ({ className = 'h-4 w-4' }) => (
+  <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M17 8h1a4 4 0 0 1 0 8h-1" />
+    <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z" />
+    <path d="M6 2v2M10 2v2M14 2v2" />
+  </svg>
+);
+
 /** Anzeigename aus Profil oder E-Mail ableiten: «lucius.schaerer@…» → «Lucius Schaerer». */
 export function displayName(user) {
   const meta = user?.user_metadata ?? {};
@@ -63,6 +73,17 @@ export default function UserMenu({ user, onSignOut }) {
             <div className="truncate text-xs text-stone-500">{user?.email}</div>
           </div>
           <div className="my-1 h-px bg-stone-100 dark:bg-stone-800" />
+          <a
+            role="menuitem"
+            href={COFFEE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => setOpen(false)}
+            className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-stone-700 hover:bg-stone-100 dark:text-stone-200 dark:hover:bg-stone-800"
+          >
+            <IconCoffee />
+            Buy me a coffee
+          </a>
           <button
             type="button"
             role="menuitem"

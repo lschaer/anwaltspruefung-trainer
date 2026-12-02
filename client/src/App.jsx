@@ -5,7 +5,7 @@ import Transcript from './components/Transcript.jsx';
 import ReferenceCard from './components/ReferenceCard.jsx';
 import DebriefModal from './components/DebriefModal.jsx';
 import AuthScreen from './components/AuthScreen.jsx';
-import UserMenu from './components/UserMenu.jsx';
+import UserMenu, { COFFEE_URL, IconCoffee } from './components/UserMenu.jsx';
 import { TalkButton, IconReplay, IconStop, IconSend } from './components/Controls.jsx';
 import { api } from './lib/api.js';
 import { supabase, supabaseConfigured, needsPasswordFromLink } from './lib/supabase.js';
@@ -468,6 +468,20 @@ export default function App() {
             </div>
           </aside>
         </main>
+      )}
+
+      {phase !== 'exam' && (
+        <footer className="flex justify-center px-4 pt-2 pb-6">
+          <a
+            href={COFFEE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium text-stone-500 ring-1 ring-stone-200 transition hover:bg-white hover:text-accent hover:ring-accent/30 dark:text-stone-400 dark:ring-stone-800 dark:hover:bg-stone-900 dark:hover:text-green-300"
+          >
+            <IconCoffee className="h-4 w-4" />
+            Buy me a coffee
+          </a>
+        </footer>
       )}
 
       {debrief.open && (
