@@ -15,6 +15,7 @@ const NOVELTY = /\b(eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|albert|bad
 
 // Neuronale Azure-Stimmen (Anzeige-Namen)
 const CLOUD_LABELS = {
+  'de-DE-Florian:DragonHDLatestNeural': 'Florian HD (neuronal)',
   'de-DE-FlorianMultilingualNeural': 'Florian (neuronal)',
   'de-DE-ConradNeural': 'Conrad (neuronal)',
   'de-DE-KillianNeural': 'Killian (neuronal)',

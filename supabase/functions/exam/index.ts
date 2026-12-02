@@ -20,8 +20,14 @@ const MAX_TEXT_NOTES = 400_000; // Zeichen
 const MAX_TTS_CHARS = 3000;
 // Erlaubte Azure-Stimmen: männlich, Hochdeutsch; die erste ist Standard. Ist eine Stimme in der
 // Region nicht verfügbar, wird auf AZURE_FALLBACK_VOICE ausgewichen.
-const AZURE_VOICES = ['de-DE-FlorianMultilingualNeural', 'de-DE-ConradNeural', 'de-DE-KillianNeural'];
-const AZURE_FALLBACK_VOICE = 'de-DE-ConradNeural';
+const AZURE_VOICES = [
+  'de-DE-Florian:DragonHDLatestNeural',
+  'de-DE-FlorianMultilingualNeural',
+  'de-DE-ConradNeural',
+  'de-DE-KillianNeural',
+];
+// Ausweichreihenfolge, falls eine Stimme (z. B. HD im Gratis-Tarif) abgelehnt wird
+const AZURE_FALLBACKS = ['de-DE-FlorianMultilingualNeural', 'de-DE-ConradNeural'];
 const ALLOWED_ORIGINS = (Deno.env.get('ALLOWED_ORIGINS') ||
   'https://study.luciusschaerer.space,http://localhost:5173,http://127.0.0.1:5173')
   .split(',')
@@ -150,7 +156,7 @@ const escapeXml = (t: string) =>
   t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 
 /** Text per Azure Speech (neuronale Stimme) in MP3 umwandeln. */
-async function synthesize(text: string, voice: string, rate: number, retry = true): Promise<ArrayBuffer> {
+async function synthesize(text: string, voice: string, rate: number, tried: string[] = []): Promise<ArrayBuffer> {
   const key = Deno.env.get('AZURE_SPEECH_KEY');
   const region = Deno.env.get('AZURE_SPEECH_REGION');
   if (!key || !region) throw new ExamError('Cloud-Stimme ist nicht eingerichtet (AZURE_SPEECH_KEY / AZURE_SPEECH_REGION fehlen).', 503);
@@ -171,9 +177,12 @@ async function synthesize(text: string, voice: string, rate: number, retry = tru
     body: ssml,
   });
   if (res.status === 401 || res.status === 403) throw new ExamError('Azure-Schlüssel oder -Region ist ungültig.', 502);
-  if (res.status === 400 && retry && v !== AZURE_FALLBACK_VOICE) {
-    console.warn(`Azure-Stimme ${v} nicht verfügbar – weiche auf ${AZURE_FALLBACK_VOICE} aus.`);
-    return synthesize(text, AZURE_FALLBACK_VOICE, rate, false);
+  if (!res.ok && res.status !== 429 && res.status !== 401) {
+    const next = AZURE_FALLBACKS.find((f) => f !== v && !tried.includes(f));
+    if (next) {
+      console.warn(`Azure-Stimme ${v} abgelehnt (HTTP ${res.status}) – weiche auf ${next} aus.`);
+      return synthesize(text, next, rate, [...tried, v]);
+    }
   }
   if (res.status === 429) throw new ExamError('Azure-Sprachkontingent erschöpft oder Rate-Limit erreicht.', 429);
   if (!res.ok) throw new ExamError(`Fehler der Azure-Sprachausgabe (${res.status}).`, 502);
