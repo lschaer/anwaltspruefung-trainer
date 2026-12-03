@@ -25,10 +25,14 @@ export default function ReferenceCard({ notes, citations, allCitations }) {
             </div>
           )}
           {unproven.length > 0 && (
-            <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
-              ⚠ {unproven.map((c) => c.ref).join(', ')}: in Ihren Quellen nicht gefunden – möglicherweise falsch. Bitte selbst
-              prüfen.
-            </p>
+            <ul className="mt-2 space-y-1 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+              {unproven.map((c) => (
+                <li key={c.ref}>
+                  ⚠ <strong>{c.ref}</strong>: {c.note || 'in Ihren Quellen nicht gefunden'} Möglicherweise falsch – bitte selbst
+                  prüfen.
+                </li>
+              ))}
+            </ul>
           )}
           {proven.length > 0 && (
             <details className="mt-2 text-xs">
@@ -37,7 +41,7 @@ export default function ReferenceCard({ notes, citations, allCitations }) {
                 {proven.map((c) => (
                   <li key={c.ref} className="rounded-lg bg-white/80 p-2 text-stone-700 dark:bg-stone-900 dark:text-stone-300">
                     <span className="font-semibold">{c.ref}</span> · <span className="text-stone-500">{c.source}</span>
-                    <div className="mt-0.5 italic">«{c.quote}»</div>
+                    <div className="mt-0.5 whitespace-pre-line italic">«{c.quote}»</div>
                   </li>
                 ))}
               </ul>

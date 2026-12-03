@@ -202,9 +202,9 @@ export default function SetupScreen({ onStart, busy, health }) {
           <p className="mt-2 text-sm text-stone-600 dark:text-stone-400">
             {sourcesError || (
               <>
-                Noch keine eigenen Quellen. Der Prüfer zitiert dann aus dem Gedächtnis, und Fundstellen werden{' '}
-                <strong>nicht geprüft</strong>. Mit eigenen Quellen (z. B. Zuger Erlasse, BGE-Zusammenfassungen) zitiert er nur
-                daraus.
+                Artikel aus Bundesgesetzen (OR, ZGB, StGB, ZPO, SchKG, BV …) werden automatisch am geltenden Text auf fedlex
+                geprüft. Für kantonales Recht (z. B. Zug) und BGE eigene Quellen hinzufügen – sonst zitiert der Prüfer diese aus
+                dem Gedächtnis, <strong>ungeprüft</strong>.
               </>
             )}
           </p>
@@ -233,7 +233,7 @@ export default function SetupScreen({ onStart, busy, health }) {
             </div>
             <p className={`mt-3 text-xs ${tooMuch ? 'text-red-600' : 'text-stone-500'}`}>
               {chosen.length === 0
-                ? 'Keine Quelle gewählt – Fundstellen werden nicht geprüft.'
+                ? 'Keine Quelle gewählt – nur Bundesgesetze werden geprüft (fedlex).'
                 : tooMuch
                   ? `Zu umfangreich: ca. ${chosenTokens.toLocaleString('de-CH')} Tokens (max. ca. ${estimateTokens(MAX_EXAM_CHARS).toLocaleString('de-CH')}). Bitte weniger auswählen.`
                   : `${chosen.length} ${chosen.length === 1 ? 'Quelle' : 'Quellen'} · ca. ${chosenTokens.toLocaleString('de-CH')} Tokens · Zusatzkosten ca. $${usd(

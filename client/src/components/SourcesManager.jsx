@@ -68,8 +68,9 @@ export default function SourcesManager({ sources, setSources, defaultArea, onClo
 
         <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
           <p className="text-sm text-stone-600 dark:text-stone-400">
-            Gesetze, kantonale Erlasse, Entscheide oder eigene Zusammenfassungen. Der Prüfer zitiert dann nur noch aus diesen
-            Quellen, und jede Fundstelle wird automatisch abgeglichen. Gesetzestexte gibt es als PDF auf{' '}
+            Kantonale Erlasse, Entscheide oder eigene Zusammenfassungen. Der Prüfer zitiert kantonales Recht und BGE dann nur
+            noch aus diesen Quellen, und jede Fundstelle wird automatisch abgeglichen. Bundesgesetze müssen Sie nicht hochladen –
+            sie werden direkt an fedlex geprüft. Erlasse gibt es als PDF auf{' '}
             <a href="https://www.fedlex.admin.ch" target="_blank" rel="noopener noreferrer" className="text-accent underline-offset-2 hover:underline">
               fedlex.admin.ch
             </a>{' '}

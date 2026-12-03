@@ -55,7 +55,8 @@ E-Mail führt auf die Seite «Passwort festlegen». Die Anmeldeseite zeigt nur E
 ## Bedienung
 
 - **Prüfungsmodus:** Kurzfälle · Normen- & Schemata-Drill · Eigene Notizen (.txt/.md/.pdf hochladen)
-- **Meine Quellen:** Jede Person lädt eigene Gesetze, kantonale Erlasse und Entscheide hoch (PDF/.txt/.md, nur der Text wird in `sources` gespeichert). Gewählte Quellen gehen bei jeder Prüfung als Dokumente mit; Claude zitiert nur daraus und belegt jede Fundstelle mit einem wörtlichen Zitat, das der Server abgleicht (`verify.js`): ✓ belegt · ⚠ nicht belegt · ohne Quellen ungeprüft.
+- **Meine Quellen:** Jede Person lädt eigene Gesetze, kantonale Erlasse und Entscheide hoch (PDF/.txt/.md, nur der Text wird in `sources` gespeichert). Gewählte Quellen gehen bei jeder Prüfung als Dokumente mit; Claude zitiert nur daraus und belegt jede Fundstelle mit einem wörtlichen Zitat, das der Server abgleicht (`verify.js`): ✓ belegt · ⚠ nicht belegt · sonst ungeprüft.
+- **Bundesrecht an fedlex:** Fundstellen aus gängigen Bundesgesetzen (OR, ZGB, StGB, StPO, ZPO, SchKG, BV, BGFA … siehe `fedlex.js`) prüft der Server ohne Upload am geltenden Text auf fedlex.admin.ch: Gibt es den Artikel bzw. Absatz, ist er aufgehoben? Der Wortlaut wird angezeigt. Die Artikel werden in `fedlex_articles` zwischengespeichert und wöchentlich auf eine neue Fassung geprüft.
 - **Sprechen:** Mikrofon-Taste gedrückt halten **oder Leertaste halten**, loslassen = senden.
 - **Freisprechmodus:** Nach jeder Frage hört der Avatar automatisch zu; nach ~2,5 s Pause wird gesendet.
 - **Stimme:** Dropdown oben rechts listet alle deutschen Systemstimmen (de-CH zuerst). Mit «Test» probehören.

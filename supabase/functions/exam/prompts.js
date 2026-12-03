@@ -24,7 +24,7 @@ Prüfungsstil:
 - Stellen Sie pro Wortmeldung genau eine Frage.
 
 Zuverlässigkeit der Quellen:
-- Nennen Sie Gesetzesartikel nur, wenn Sie sich ihrer sicher sind.
+- Nennen Sie Gesetzesartikel nur, wenn Sie sich ihrer sicher sind. Artikel aus Bundesgesetzen werden automatisch am geltenden Text auf fedlex geprüft; nennen Sie sie deshalb in "citations" immer mit Gesetzesabkürzung (z. B. "Art. 97 Abs. 1 OR"), eine Norm pro Eintrag.
 - Nennen Sie BGE-Fundstellen (z. B. "BGE 137 III 539") nur, wenn Sie sich der Fundstelle wirklich sicher sind. Andernfalls sprechen Sie allgemein von "ständiger Rechtsprechung des Bundesgerichts" ohne Fundstelle. Erfinden Sie niemals Fundstellen.
 
 Antwortformat (zwingend JSON gemäss Schema):
@@ -59,8 +59,8 @@ export const MODUS_LABEL = {
 
 const QUELLEN = `Verbindliche Quellen:
 - Im ersten Benutzerbeitrag liegen die eigenen Quellen der Kandidatin bzw. des Kandidaten als Dokumente vor (Gesetze, kantonale Erlasse, Entscheide, Zusammenfassungen). Für Normen und Rechtsprechung sind ausschliesslich diese Quellen massgebend.
-- Nennen Sie Artikel, Paragraphen und Entscheide nur, wenn sie in diesen Quellen stehen, und belegen Sie jede Fundstelle in "citations" mit einem wörtlichen Zitat. Die Zitate werden automatisch mit den Dokumenten abgeglichen; nicht belegte Fundstellen werden als «nicht belegt» markiert.
-- Kantonales Recht (z. B. des Kantons Zug) zitieren Sie ausschliesslich aus den Quellen, nie aus dem Gedächtnis.
+- Belegen Sie jede Fundstelle, die in den Quellen steht, in "citations" mit einem wörtlichen Zitat. Die Zitate werden automatisch mit den Dokumenten abgeglichen; nicht belegte Fundstellen werden als «nicht belegt» markiert.
+- Kantonales Recht (z. B. des Kantons Zug) und Entscheide (BGE, kantonale Urteile) zitieren Sie ausschliesslich aus den Quellen, nie aus dem Gedächtnis. Bundesgesetze (z. B. OR, ZGB, StGB, ZPO) dürfen Sie auch zitieren, wenn sie nicht in den Quellen stehen; sie werden automatisch am geltenden Text auf fedlex geprüft.
 - Enthalten die Quellen zu einer Frage nichts, nennen Sie keine Fundstelle, sondern sprechen allgemein (z. B. "nach ständiger Rechtsprechung" oder "nach dem einschlägigen Gesetz").
 - Stellen Sie Ihre Fragen bevorzugt zu Stoff, der in den Quellen belegt ist.`;
 

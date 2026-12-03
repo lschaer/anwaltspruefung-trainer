@@ -14,6 +14,7 @@ import {
   MODUS_LABEL,
 } from './prompts.js';
 import { prepareSources, verifyCitations } from './verify.js';
+import { verifyFederal } from './fedlex.js';
 
 const MODEL = Deno.env.get('ANTHROPIC_MODEL') || 'claude-opus-5-5';
 const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
@@ -64,12 +65,34 @@ function deepSwissify(value: unknown): unknown {
   return value;
 }
 
+// Service-Client nur für den fedlex-Zwischenspeicher (Tabellen ohne Nutzerdaten)
+let admin: SupabaseClient | null = null;
+function getAdmin() {
+  const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  if (!key) return null;
+  admin ??= createClient(Deno.env.get('SUPABASE_URL')!, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  return admin;
+}
+
+/** Fundstellen prüfen: zuerst eigene Quellen, dann Bundesrecht an fedlex (Fehler dort sind nicht fatal). */
 // deno-lint-ignore no-explicit-any
-function cleanTurn(data: any, prepared: any[]) {
+async function checkCitations(raw: any, prepared: any[]) {
+  const local = verifyCitations(raw, prepared);
+  try {
+    return await verifyFederal(local, getAdmin());
+  } catch (err) {
+    console.warn('[fedlex] Prüfung fehlgeschlagen:', err);
+    return local;
+  }
+}
+
+// deno-lint-ignore no-explicit-any
+async function cleanTurn(data: any, prepared: any[]) {
   return {
     spokenText: swissify(data.spokenText ?? ''),
     legalNotes: swissify(data.legalNotes ?? ''),
-    citations: verifyCitations(data.citations, prepared).map((c) => ({ ...c, ref: swissify(c.ref) })),
+    // deno-lint-ignore no-explicit-any
+    citations: (await checkCitations(data.citations, prepared)).map((c: any) => ({ ...c, ref: swissify(c.ref) })),
     expression: ['neutral', 'encouraging', 'probing'].includes(data.expression) ? data.expression : 'neutral',
   };
 }
@@ -277,7 +300,7 @@ async function handle(action: string, body: any, db: SupabaseClient, userId: str
         .select('id')
         .single();
       if (error) throw new ExamError(`Sitzung konnte nicht gespeichert werden: ${error.message}`, 500);
-      return { sessionId: row.id, reply: cleanTurn(data, prepareSources(sources)) };
+      return { sessionId: row.id, reply: await cleanTurn(data, prepareSources(sources)) };
     }
 
     case 'answer': {
@@ -301,7 +324,7 @@ async function handle(action: string, body: any, db: SupabaseClient, userId: str
         .update({ messages: pending, updated_at: new Date().toISOString() })
         .eq('id', session.id);
       if (error) throw new ExamError(`Sitzung konnte nicht gespeichert werden: ${error.message}`, 500);
-      return { reply: cleanTurn(data, prepareSources(sources)) };
+      return { reply: await cleanTurn(data, prepareSources(sources)) };
     }
 
     case 'debrief': {

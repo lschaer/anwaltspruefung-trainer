@@ -5,9 +5,9 @@ const STYLES = {
 };
 
 export function citationTitle(c) {
-  if (c.status === 'belegt') return `Belegt in «${c.source}»: «${c.quote}»`;
-  if (c.status === 'unbelegt') return 'Nicht belegt: In Ihren Quellen nicht gefunden – bitte selbst prüfen.';
-  return 'Ungeprüft: Für diese Prüfung wurden keine Quellen gewählt.';
+  if (c.status === 'belegt') return `Belegt (${c.source}): «${c.quote}»`;
+  if (c.status === 'unbelegt') return `Nicht belegt: ${c.note || 'In Ihren Quellen nicht gefunden'} – bitte selbst prüfen.`;
+  return 'Ungeprüft: Kein Bundesgesetz und nicht in Ihren gewählten Quellen.';
 }
 
 /** Fundstelle mit Prüfstatus: ✓ belegt, ⚠ nicht belegt, sonst neutral. */
