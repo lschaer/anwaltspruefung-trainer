@@ -122,7 +122,7 @@ export default function App() {
   );
   sendAnswerRef.current = sendAnswer;
 
-  const startExam = async ({ mode: m, area, notes }) => {
+  const startExam = async ({ mode: m, area, notes, sourceIds }) => {
     setStarting(true);
     setError('');
     // Sprachausgabe im Klick-Kontext "entsperren" (Safari/Chrome Autoplay-Regeln)
@@ -132,6 +132,7 @@ export default function App() {
         mode: m,
         area,
         notes: notes ? { name: notes.name, type: notes.type, data: notes.data } : undefined,
+        sourceIds,
       });
       setSessionId(id);
       sessionRef.current = id;
@@ -242,10 +243,12 @@ export default function App() {
 
   const avatarState = waiting || starting || tts.preparing ? 'thinking' : tts.speaking ? 'talking' : rec.listening ? 'listening' : 'idle';
 
-  const allCitations = useMemo(
-    () => [...new Set(entries.flatMap((e) => e.citations ?? []))],
-    [entries],
-  );
+  // Alle Fundstellen der Prüfung, je Fundstelle die letzte Prüfung (belegt / nicht belegt)
+  const allCitations = useMemo(() => {
+    const map = new Map();
+    for (const c of entries.flatMap((e) => e.citations ?? [])) map.set(c.ref, c);
+    return [...map.values()];
+  }, [entries]);
   const lastExaminer = [...entries].reverse().find((e) => e.role === 'examiner');
   const shownError = error || rec.error;
 

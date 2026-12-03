@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
+import CitationChip from './CitationChip.jsx';
 
 // Hebt Normzitate (Art. … OR) und BGE-Fundstellen im Protokoll hervor.
 const LAWS = 'ZGB|OR|StGB|StPO|BV|VwVG|BGG|ZPO|SchKG|IPRG|EMRK|SVG|VGG';
 const CITE_RE = new RegExp(
   `(BGE\\s\\d{2,3}\\s(?:Ia|Ib|IV|VI|V|III|II|I)\\s\\d+(?:\\sE\\.\\s?[\\d.]*\\d)?` +
+    `|§\\s?\\d+[a-z]{0,3}(?:\\s(?:Abs\\.|lit\\.|Ziff\\.)\\s?\\w+)*(?:\\s[A-Z][A-Za-z]{1,7}(?:\\sZG)?(?![\\p{L}]))?` +
     `|Art\\.\\s?\\d+[a-z]{0,6}(?:\\s(?:Abs\\.|lit\\.|Ziff\\.|Bst\\.)\\s?\\w+)*(?:\\s?ff?\\.)?(?:\\s(?:${LAWS})(?![\\p{L}]))?)`,
   'gu',
 );
@@ -50,12 +52,7 @@ function Entry({ entry }) {
         {examiner && (entry.citations?.length > 0 || entry.legalNotes) && (
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
             {entry.citations?.map((c) => (
-              <span
-                key={c}
-                className="rounded-full bg-lime-100 px-2 py-0.5 text-[11px] font-medium text-lime-900 dark:bg-lime-900/40 dark:text-lime-200"
-              >
-                {c}
-              </span>
+              <CitationChip key={c.ref ?? c} c={c} small />
             ))}
             {entry.legalNotes && (
               <button

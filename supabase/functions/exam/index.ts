@@ -13,10 +13,12 @@ import {
   DEBRIEF_SCHEMA,
   MODUS_LABEL,
 } from './prompts.js';
+import { prepareSources, verifyCitations } from './verify.js';
 
 const MODEL = Deno.env.get('ANTHROPIC_MODEL') || 'claude-opus-5-5';
 const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
 const MAX_TEXT_NOTES = 400_000; // Zeichen
+const MAX_SOURCE_CHARS = 1_500_000; // Summe aller Quellen pro Prüfung (≈ 400k Tokens)
 const MAX_TTS_CHARS = 3000;
 // Erlaubte Azure-Stimmen: männlich, Hochdeutsch; die erste ist Standard. Ist eine Stimme in der
 // Region nicht verfügbar, wird auf AZURE_FALLBACK_VOICE ausgewichen.
@@ -63,11 +65,11 @@ function deepSwissify(value: unknown): unknown {
 }
 
 // deno-lint-ignore no-explicit-any
-function cleanTurn(data: any) {
+function cleanTurn(data: any, prepared: any[]) {
   return {
     spokenText: swissify(data.spokenText ?? ''),
     legalNotes: swissify(data.legalNotes ?? ''),
-    citations: Array.isArray(data.citations) ? data.citations.map(swissify) : [],
+    citations: verifyCitations(data.citations, prepared).map((c) => ({ ...c, ref: swissify(c.ref) })),
     expression: ['neutral', 'encouraging', 'probing'].includes(data.expression) ? data.expression : 'neutral',
   };
 }
@@ -189,9 +191,38 @@ async function synthesize(text: string, voice: string, rate: number, tried: stri
   return await res.arrayBuffer();
 }
 
+/** Eigene Quellen laden (RLS: nur die der angemeldeten Person), in der gewünschten Reihenfolge. */
+async function loadSources(db: SupabaseClient, ids: unknown) {
+  const list = Array.isArray(ids) ? ids.filter((x) => typeof x === 'string').slice(0, 50) : [];
+  if (!list.length) return [];
+  const { data, error } = await db.from('sources').select('id, name, content').in('id', list);
+  if (error) throw new ExamError(`Quellen konnten nicht geladen werden: ${error.message}`, 500);
+  const byId = new Map((data ?? []).map((s) => [s.id, s]));
+  // deno-lint-ignore no-explicit-any
+  return list.map((id) => byId.get(id)).filter(Boolean) as any[];
+}
+
+/** Quellen als Dokumente vor den ersten Benutzerbeitrag setzen (nicht gespeichert, immer gleich → Cache-Treffer). */
+// deno-lint-ignore no-explicit-any
+function withSources(messages: any[], sources: any[]) {
+  if (!sources.length || !messages.length) return messages;
+  const docs = sources.map((s) => ({
+    type: 'document',
+    title: String(s.name).slice(0, 200),
+    source: { type: 'text', media_type: 'text/plain', data: s.content },
+  }));
+  const [first, ...rest] = messages;
+  const content = typeof first.content === 'string' ? [{ type: 'text', text: first.content }] : first.content;
+  return [{ ...first, content: [...docs, ...content] }, ...rest];
+}
+
 async function loadSession(db: SupabaseClient, id: unknown) {
   if (typeof id !== 'string') throw new ExamError('Sitzungs-ID fehlt.', 400);
-  const { data, error } = await db.from('exam_sessions').select('id, system, messages').eq('id', id).maybeSingle();
+  const { data, error } = await db
+    .from('exam_sessions')
+    .select('id, system, messages, source_ids')
+    .eq('id', id)
+    .maybeSingle();
   if (error) throw new ExamError(`Datenbankfehler: ${error.message}`, 500);
   if (!data) throw new ExamError('Diese Prüfungssitzung existiert nicht mehr. Bitte starten Sie eine neue Prüfung.', 404);
   return data;
@@ -209,14 +240,22 @@ async function handle(action: string, body: any, db: SupabaseClient, userId: str
       };
 
     case 'start': {
-      const { mode = 'kurzfall', area = 'gemischt', notes } = body;
+      const { mode = 'kurzfall', area = 'gemischt', notes, sourceIds } = body;
       // deno-lint-ignore no-explicit-any
       if (!(MODUS_LABEL as any)[mode]) throw new ExamError('Unbekannter Prüfungsmodus.', 400);
       const notesBlock = buildNotesBlock(notes);
       if (mode === 'notizen' && !notesBlock) {
         throw new ExamError('Bitte laden Sie zuerst Ihre Notizen (.txt, .md oder .pdf) hoch.', 400);
       }
-      const system = buildSystemPrompt(mode, area);
+      const sources = await loadSources(db, sourceIds);
+      const total = sources.reduce((n, s) => n + s.content.length, 0);
+      if (total > MAX_SOURCE_CHARS) {
+        throw new ExamError(
+          `Die gewählten Quellen sind zu umfangreich (${total.toLocaleString('de-CH')} Zeichen, max. ${MAX_SOURCE_CHARS.toLocaleString('de-CH')}). Bitte weniger Quellen auswählen.`,
+          413,
+        );
+      }
+      const system = buildSystemPrompt(mode, area, sources.length > 0);
       // deno-lint-ignore no-explicit-any
       const firstContent: any[] = [];
       if (notesBlock) firstContent.push(notesBlock);
@@ -224,16 +263,21 @@ async function handle(action: string, body: any, db: SupabaseClient, userId: str
       // deno-lint-ignore no-explicit-any
       const messages: any[] = [{ role: 'user', content: firstContent }];
 
-      const { content, data } = await callClaude({ system, messages, schema: TURN_SCHEMA, effort: 'low' });
+      const { content, data } = await callClaude({
+        system,
+        messages: withSources(messages, sources),
+        schema: TURN_SCHEMA,
+        effort: 'low',
+      });
       messages.push({ role: 'assistant', content });
 
       const { data: row, error } = await db
         .from('exam_sessions')
-        .insert({ user_id: userId, mode, area, system, messages })
+        .insert({ user_id: userId, mode, area, system, messages, source_ids: sources.map((s) => s.id) })
         .select('id')
         .single();
       if (error) throw new ExamError(`Sitzung konnte nicht gespeichert werden: ${error.message}`, 500);
-      return { sessionId: row.id, reply: cleanTurn(data) };
+      return { sessionId: row.id, reply: cleanTurn(data, prepareSources(sources)) };
     }
 
     case 'answer': {
@@ -242,10 +286,11 @@ async function handle(action: string, body: any, db: SupabaseClient, userId: str
       if (!text) throw new ExamError('Leere Antwort.', 400);
       if (text.length > 8000) throw new ExamError('Antwort zu lang.', 413);
 
+      const sources = await loadSources(db, session.source_ids);
       const pending = [...session.messages, { role: 'user', content: answerText(text) }];
       const { content, data } = await callClaude({
         system: session.system,
-        messages: pending,
+        messages: withSources(pending, sources),
         schema: TURN_SCHEMA,
         effort: 'low',
       });
@@ -256,14 +301,15 @@ async function handle(action: string, body: any, db: SupabaseClient, userId: str
         .update({ messages: pending, updated_at: new Date().toISOString() })
         .eq('id', session.id);
       if (error) throw new ExamError(`Sitzung konnte nicht gespeichert werden: ${error.message}`, 500);
-      return { reply: cleanTurn(data) };
+      return { reply: cleanTurn(data, prepareSources(sources)) };
     }
 
     case 'debrief': {
       const session = await loadSession(db, body.sessionId);
+      const sources = await loadSources(db, session.source_ids);
       const { data } = await callClaude({
         system: session.system,
-        messages: [...session.messages, { role: 'user', content: DEBRIEF_TEXT }],
+        messages: withSources([...session.messages, { role: 'user', content: DEBRIEF_TEXT }], sources),
         schema: DEBRIEF_SCHEMA,
         effort: 'medium',
       });

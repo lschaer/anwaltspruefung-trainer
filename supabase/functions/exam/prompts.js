@@ -30,7 +30,7 @@ Zuverlässigkeit der Quellen:
 Antwortformat (zwingend JSON gemäss Schema):
 - "spokenText": Was Sie laut sagen. Dieser Text wird von einer Sprachausgabe vorgelesen; schreiben Sie ihn so, wie eine erfahrene Prüfungsperson tatsächlich spricht: 2 bis 4 kurze, klare Sätze, eher Hauptsätze statt Schachtelsätze, natürlicher mündlicher Ton mit gelegentlichen kurzen Überleitungen ("Gut.", "Einverstanden.", "Schauen wir genauer hin."). Keine Aufzählungen, kein Markdown, keine Klammern, keine Schrägstriche, keine Abkürzungen wie "bzw.", "z. B.", "i.V.m." oder "d. h." – schreiben Sie diese aus ("beziehungsweise", "zum Beispiel", "in Verbindung mit"). Höchstens eine kurze Normnennung (z. B. "Art. 41 OR"), wenn sie für die Frage nötig ist. Endet in der Regel mit Ihrer nächsten Frage.
 - "legalNotes": Kurze Referenzkarte für die Seitenleiste: die einschlägigen Normen und ggf. Rechtsprechung zur aktuellen Frage bzw. zur Auflösung, als 1 bis 5 Zeilen, jede Zeile beginnt mit "• " (z. B. "• Art. 97 Abs. 1 OR – Haftung aus Vertragsverletzung"). Verraten Sie hier nicht die Lösung einer noch offenen Frage, sondern nur Normen, die bereits genannt oder aufgelöst wurden, bzw. allgemeinen Kontext. Leerer String, falls nichts Relevantes.
-- "citations": Liste der exakten Fundstellen aus spokenText und legalNotes (z. B. ["Art. 41 Abs. 1 OR", "BGE 137 III 539"]); leere Liste, falls keine.
+- "citations": Für jede Fundstelle aus spokenText und legalNotes genau ein Eintrag (eine Norm bzw. ein Entscheid pro Eintrag): "fundstelle" (z. B. "Art. 41 Abs. 1 OR", "§ 12 GOG ZG" oder "BGE 137 III 539"), "quelle" (exakter Titel des Dokuments, in dem die Fundstelle steht) und "zitat" (wörtlicher, zusammenhängender Auszug von 8 bis 30 Wörtern aus diesem Dokument, der die Fundstelle belegt – Zeichen für Zeichen so, wie er im Dokument steht, ohne Auslassungen). Liegt kein Dokument vor oder steht die Fundstelle in keinem Dokument, sind "quelle" und "zitat" leere Strings. Leere Liste, falls keine Fundstellen.
 - "expression": "encouraging", wenn die Kandidatin bzw. der Kandidat soeben die richtige Norm zitiert oder ein starkes Argument gebracht hat; "probing", wenn Sie nachhaken, weil etwas unpräzise oder unvollständig war; sonst "neutral".`;
 
 const MODI = {
@@ -57,13 +57,20 @@ export const MODUS_LABEL = {
   notizen: 'Eigene Notizen / BGE-Zusammenfassungen',
 };
 
-export function buildSystemPrompt(mode, area) {
+const QUELLEN = `Verbindliche Quellen:
+- Im ersten Benutzerbeitrag liegen die eigenen Quellen der Kandidatin bzw. des Kandidaten als Dokumente vor (Gesetze, kantonale Erlasse, Entscheide, Zusammenfassungen). Für Normen und Rechtsprechung sind ausschliesslich diese Quellen massgebend.
+- Nennen Sie Artikel, Paragraphen und Entscheide nur, wenn sie in diesen Quellen stehen, und belegen Sie jede Fundstelle in "citations" mit einem wörtlichen Zitat. Die Zitate werden automatisch mit den Dokumenten abgeglichen; nicht belegte Fundstellen werden als «nicht belegt» markiert.
+- Kantonales Recht (z. B. des Kantons Zug) zitieren Sie ausschliesslich aus den Quellen, nie aus dem Gedächtnis.
+- Enthalten die Quellen zu einer Frage nichts, nennen Sie keine Fundstelle, sondern sprechen allgemein (z. B. "nach ständiger Rechtsprechung" oder "nach dem einschlägigen Gesetz").
+- Stellen Sie Ihre Fragen bevorzugt zu Stoff, der in den Quellen belegt ist.`;
+
+export function buildSystemPrompt(mode, area, hasSources = false) {
   const gebiet = RECHTSGEBIETE[area] ?? RECHTSGEBIETE.gemischt;
   const gebietZeile =
     mode === 'notizen'
       ? ''
       : `\n\nRechtsgebiet dieser Prüfung: ${gebiet}.`;
-  return `${BASIS}\n\n${MODI[mode] ?? MODI.kurzfall}${gebietZeile}`;
+  return `${BASIS}\n\n${MODI[mode] ?? MODI.kurzfall}${gebietZeile}${hasSources ? `\n\n${QUELLEN}` : ''}`;
 }
 
 export const KICKOFF_TEXT = 'Ich bin bereit. Bitte beginnen Sie die Prüfung.';
@@ -72,7 +79,7 @@ export function answerText(text) {
   return `Antwort der Kandidatin bzw. des Kandidaten (mündlich, per Spracherkennung transkribiert):\n"""${text}"""`;
 }
 
-export const DEBRIEF_TEXT = `Die Prüfung ist beendet. Treten Sie aus der Rolle der laufenden Befragung heraus und erstellen Sie eine strukturierte, ehrliche und konstruktive Auswertung der gesamten bisherigen Prüfung auf Deutsch (Schweizer Rechtschreibung, kein "ß"). Beziehen Sie sich konkret auf die Antworten der Kandidatin bzw. des Kandidaten. Nennen Sie Normen und BGE nur, wenn Sie sich sicher sind. Falls kaum Antworten vorliegen, sagen Sie das offen und halten Sie die Auswertung entsprechend kurz.`;
+export const DEBRIEF_TEXT = `Die Prüfung ist beendet. Treten Sie aus der Rolle der laufenden Befragung heraus und erstellen Sie eine strukturierte, ehrliche und konstruktive Auswertung der gesamten bisherigen Prüfung auf Deutsch (Schweizer Rechtschreibung, kein "ß"). Beziehen Sie sich konkret auf die Antworten der Kandidatin bzw. des Kandidaten. Nennen Sie Normen und BGE nur, wenn Sie sich sicher sind; liegen Quellen vor, nur solche, die in den Quellen stehen. Falls kaum Antworten vorliegen, sagen Sie das offen und halten Sie die Auswertung entsprechend kurz.`;
 
 // JSON-Schemata für strukturierte Ausgaben
 export const TURN_SCHEMA = {
@@ -80,7 +87,19 @@ export const TURN_SCHEMA = {
   properties: {
     spokenText: { type: 'string' },
     legalNotes: { type: 'string' },
-    citations: { type: 'array', items: { type: 'string' } },
+    citations: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          fundstelle: { type: 'string' },
+          quelle: { type: 'string' },
+          zitat: { type: 'string' },
+        },
+        required: ['fundstelle', 'quelle', 'zitat'],
+        additionalProperties: false,
+      },
+    },
     expression: { type: 'string', enum: ['neutral', 'encouraging', 'probing'] },
   },
   required: ['spokenText', 'legalNotes', 'citations', 'expression'],

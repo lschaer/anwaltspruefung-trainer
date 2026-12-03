@@ -55,6 +55,7 @@ E-Mail führt auf die Seite «Passwort festlegen». Die Anmeldeseite zeigt nur E
 ## Bedienung
 
 - **Prüfungsmodus:** Kurzfälle · Normen- & Schemata-Drill · Eigene Notizen (.txt/.md/.pdf hochladen)
+- **Meine Quellen:** Jede Person lädt eigene Gesetze, kantonale Erlasse und Entscheide hoch (PDF/.txt/.md, nur der Text wird in `sources` gespeichert). Gewählte Quellen gehen bei jeder Prüfung als Dokumente mit; Claude zitiert nur daraus und belegt jede Fundstelle mit einem wörtlichen Zitat, das der Server abgleicht (`verify.js`): ✓ belegt · ⚠ nicht belegt · ohne Quellen ungeprüft.
 - **Sprechen:** Mikrofon-Taste gedrückt halten **oder Leertaste halten**, loslassen = senden.
 - **Freisprechmodus:** Nach jeder Frage hört der Avatar automatisch zu; nach ~2,5 s Pause wird gesendet.
 - **Stimme:** Dropdown oben rechts listet alle deutschen Systemstimmen (de-CH zuerst). Mit «Test» probehören.
