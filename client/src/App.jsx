@@ -254,7 +254,7 @@ export default function App() {
       {/* Kopfzeile */}
       <header className="sticky top-0 z-40 bg-sand/75 backdrop-blur-md dark:bg-stone-950/75">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4">
-          <div className="flex items-center gap-3">
+          <div className="order-1 flex min-w-0 items-center gap-3">
             <svg viewBox="0 0 32 32" className="h-6 w-6 shrink-0" aria-hidden>
               <circle cx="16" cy="16" r="16" fill="#166534" />
               <text x="16" y="22" textAnchor="middle" fill="#fff" fontSize="18" fontWeight="700" fontFamily="Inter, system-ui, sans-serif">§</text>
@@ -270,7 +270,14 @@ export default function App() {
             )}
           </div>
 
-          <div className="ml-auto flex flex-wrap items-center gap-2">
+          {/* Handy: Kürzel oben rechts neben dem Titel; Bedienelemente in eigener Zeile darunter */}
+          {authSession && !recovery && (
+            <div className="order-2 ml-auto sm:order-3 sm:ml-0 sm:border-l sm:border-stone-200 sm:pl-3 sm:dark:border-stone-700">
+              <UserMenu user={authSession.user} onSignOut={signOut} />
+            </div>
+          )}
+
+          <div className="order-3 flex basis-full flex-wrap items-center gap-2 empty:hidden sm:order-2 sm:ml-auto sm:basis-auto">
             {tts.supported && authSession && !recovery && (
               <div className="flex items-center gap-1.5">
                 <label htmlFor="voice" className="sr-only">
@@ -339,11 +346,6 @@ export default function App() {
               </>
             )}
 
-            {authSession && !recovery && (
-              <div className="border-l border-stone-200 pl-3 dark:border-stone-700">
-                <UserMenu user={authSession.user} onSignOut={signOut} />
-              </div>
-            )}
           </div>
         </div>
       </header>

@@ -10,6 +10,9 @@ export const IconCoffee = ({ className = 'h-4 w-4' }) => (
   </svg>
 );
 
+const MENU_W = 240;
+const EDGE = 12;
+
 /** Anzeigename aus Profil oder E-Mail ableiten: «lucius.schaerer@…» → «Lucius Schaerer». */
 export function displayName(user) {
   const meta = user?.user_metadata ?? {};
@@ -32,7 +35,19 @@ function initials(name) {
 /** Rundes Kürzel oben rechts; Klick öffnet Menü mit Name, E-Mail und «Abmelden». */
 export default function UserMenu({ user, onSignOut }) {
   const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState(null);
   const ref = useRef(null);
+  const btnRef = useRef(null);
+
+  // Menü fix positionieren und immer im sichtbaren Bereich halten (Header bricht auf dem Handy um)
+  const place = () => {
+    const r = btnRef.current?.getBoundingClientRect();
+    if (!r) return;
+    const vw = document.documentElement.clientWidth;
+    const width = Math.min(MENU_W, vw - 2 * EDGE);
+    const left = Math.min(Math.max(EDGE, r.right - width), vw - width - EDGE);
+    setPos({ top: r.bottom + 8, left, width });
+  };
   const name = displayName(user);
 
   useEffect(() => {
@@ -42,9 +57,13 @@ export default function UserMenu({ user, onSignOut }) {
     };
     document.addEventListener('pointerdown', close);
     document.addEventListener('keydown', close);
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
     return () => {
       document.removeEventListener('pointerdown', close);
       document.removeEventListener('keydown', close);
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
     };
   }, [open]);
 
@@ -52,7 +71,11 @@ export default function UserMenu({ user, onSignOut }) {
     <div ref={ref} className="relative">
       <button
         type="button"
-        onClick={() => setOpen((o) => !o)}
+        ref={btnRef}
+        onClick={() => {
+          if (!open) place();
+          setOpen((o) => !o);
+        }}
         aria-haspopup="menu"
         aria-expanded={open}
         title={name}
@@ -63,10 +86,11 @@ export default function UserMenu({ user, onSignOut }) {
         {initials(name)}
       </button>
 
-      {open && (
+      {open && pos && (
         <div
           role="menu"
-          className="absolute right-0 mt-2 w-60 overflow-hidden rounded-2xl bg-white p-1.5 shadow-lg ring-1 ring-stone-200 dark:bg-stone-900 dark:ring-stone-800"
+          style={{ top: pos.top, left: pos.left, width: pos.width }}
+          className="fixed z-50 overflow-hidden rounded-2xl bg-white p-1.5 shadow-lg ring-1 ring-stone-200 dark:bg-stone-900 dark:ring-stone-800"
         >
           <div className="px-3 py-2.5">
             <div className="truncate text-sm font-semibold text-stone-900 dark:text-stone-100">{name}</div>
